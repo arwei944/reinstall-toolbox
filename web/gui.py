@@ -388,7 +388,8 @@ class App(tk.Tk):
                            ('preset', '预设清单（内置常用软件）')]:
             tk.Radiobutton(right, text=label, value=val, variable=self.migrate_list_var,
                            bg=BG2, fg=TEXT, selectcolor=BG2, activebackground=BG2,
-                           activeforeground=TEXT, font=(FONT, FS)).pack(anchor='w', padx=20, pady=1)
+                           activeforeground=TEXT, font=(FONT, FS),
+                           command=self._load_migrate_cards).pack(anchor='w', padx=20, pady=1)
 
         self.migrate_dry_var = tk.BooleanVar(value=False)
         tk.Checkbutton(right, text='演练模式（先看范围不真装）', variable=self.migrate_dry_var,
@@ -399,15 +400,36 @@ class App(tk.Tk):
                        bg=BG2, fg=TEXT, selectcolor=BG2, activebackground=BG2,
                        activeforeground=TEXT, font=(FONT, FS)).pack(anchor='w', padx=16)
 
-        tk.Button(right, text='⚡ 从网络下载安装', bg=OK, fg='#ffffff', relief='flat',
-                  activebackground='#23b585', activeforeground='#ffffff',
+        tk.Button(right, text='⚡ 从网络下载安装（只装勾选的软件）', bg=OK, fg='#ffffff',
+                  relief='flat', activebackground='#23b585', activeforeground='#ffffff',
                   font=(FONT, 11, 'bold'), padx=14, pady=8,
-                  command=self._start_migrate_setup).pack(fill='x', padx=16, pady=(12, 12))
+                  command=self._start_migrate_setup).pack(fill='x', padx=16, pady=(12, 6))
 
-        self.migrate_install_log = LogView(right, height=12)
-        self.migrate_install_log.pack(fill='both', expand=True, padx=16, pady=(0, 16))
+        # ---- 迁移清单卡片区：卡片形式列出清单软件，可勾选/取消（v1.3.0）----
+        sel_bar = tk.Frame(right, bg=BG2)
+        sel_bar.pack(fill='x', padx=16)
+        self.migrate_sel_var = tk.StringVar(value='')
+        tk.Label(sel_bar, textvariable=self.migrate_sel_var, bg=BG2, fg=ACCENT,
+                 font=(FONT, 9, 'bold')).pack(side='left')
+        tk.Button(sel_bar, text='全选', bg=CARD, fg=TEXT, relief='flat',
+                  activebackground=BG2, activeforeground=TEXT, font=(FONT, 8),
+                  command=lambda: self._migrate_select_all(True)).pack(side='right', padx=(4, 0))
+        tk.Button(sel_bar, text='全不选', bg=CARD, fg=TEXT, relief='flat',
+                  activebackground=BG2, activeforeground=TEXT, font=(FONT, 8),
+                  command=lambda: self._migrate_select_all(False)).pack(side='right', padx=(4, 0))
+        tk.Button(sel_bar, text='↻ 刷新', bg=CARD, fg=TEXT, relief='flat',
+                  activebackground=BG2, activeforeground=TEXT, font=(FONT, 8),
+                  command=self._load_migrate_cards).pack(side='right')
+
+        self.migrate_card_container, self.migrate_card_canvas, self.migrate_card_inner = make_scrollable_frame(right)
+        self.migrate_card_container.configure(height=168)
+        self.migrate_card_container.pack(fill='x', padx=16, pady=(2, 6))
+
+        self.migrate_install_log = LogView(right, height=9)
+        self.migrate_install_log.pack(fill='both', expand=True, padx=16, pady=(0, 14))
         self.migrate_install_log.write('点击「从网络下载安装」开始，实时显示进度。\n')
 
+        self._load_migrate_cards()
         self._refresh_migrate_state()
 
     def _refresh_migrate_state(self):
@@ -421,6 +443,81 @@ class App(tk.Tk):
         else:
             self.migrate_state_var.set('· 尚未导出，请先执行第 1 步')
 
+    # ---------- 迁移清单卡片（v1.3.0：卡片列出 + 手动勾选/取消） ----------
+    def _load_migrate_cards(self):
+        list_name = 'exported' if self.migrate_list_var.get() == 'exported' else 'winget'
+        try:
+            data = server.read_list(list_name)
+        except Exception:
+            data = {'items': []}
+        self._migrate_card_items = [it for it in data.get('items', [])
+                                    if it['type'] == 'pkg']
+        self._migrate_card_vars = {}
+        self._render_migrate_cards()
+
+    def _render_migrate_cards(self):
+        for w in self.migrate_card_inner.winfo_children():
+            w.destroy()
+        items = getattr(self, '_migrate_card_items', [])
+        if not items:
+            tk.Label(self.migrate_card_inner, text='（清单为空：请先在第 1 步导出，\n或切换到预设清单）',
+                     bg=BG, fg=DIM, font=(FONT, 9), justify='left').pack(pady=10)
+            self.migrate_sel_var.set('已选 0/0')
+            return
+        for it in items:
+            var = tk.BooleanVar(value=bool(it.get('enabled', True)))
+            self._migrate_card_vars[it['id']] = var
+            row = tk.Frame(self.migrate_card_inner, bg=BG2, bd=1,
+                           highlightthickness=1, highlightbackground=BORDER)
+            row.pack(fill='x', pady=1)
+            tk.Checkbutton(row, variable=var, bg=BG2, fg=TEXT, selectcolor=BG2,
+                           activebackground=BG2, activeforeground=TEXT,
+                           font=(FONT, 9), relief='flat', anchor='w',
+                           command=self._migrate_sel_changed).pack(side='left', padx=(6, 2))
+            disp = it['id']
+            if it.get('version'):
+                disp += '@' + it['version']
+            tk.Label(row, text=disp, bg=BG2, fg=TEXT, font=(MONO, 9, 'bold'),
+                     anchor='w').pack(side='left')
+        self._migrate_sel_changed()
+
+    def _migrate_select_all(self, on):
+        for v in self._migrate_card_vars.values():
+            v.set(on)
+        self._migrate_sel_changed()
+
+    def _migrate_sel_changed(self):
+        n_sel = sum(1 for v in self._migrate_card_vars.values() if v.get())
+        n_tot = len(self._migrate_card_vars)
+        self.migrate_sel_var.set('已选 %d/%d · 仅安装勾选项' % (n_sel, n_tot))
+
+    def _migrate_selected_listfile(self):
+        """按卡片勾选状态生成安装清单路径：
+        全选 -> 直接使用原清单；部分选择 -> 生成临时清单；未选择 -> None。
+        """
+        items = getattr(self, '_migrate_card_items', [])
+        if not items:
+            return None
+        list_name = 'exported' if self.migrate_list_var.get() == 'exported' else 'winget'
+        vars_map = getattr(self, '_migrate_card_vars', {})
+        selected = [it for it in items if vars_map.get(it['id']) and vars_map[it['id']].get()]
+        if not selected:
+            return None
+        if len(selected) == len(items):
+            return server.LISTS[list_name]
+        lines = []
+        for it in selected:
+            line = it['id']
+            if it.get('version'):
+                line += '@' + it['version']
+            if it.get('comment'):
+                line += ' # ' + it['comment']
+            lines.append(line)
+        tmp = os.path.join(server.CONFIG_DIR, '_migrate_selection.txt')
+        with open(tmp, 'w', encoding='utf-8-sig', newline='\n') as f:
+            f.write('\n'.join(lines))
+        return tmp
+
     def _start_migrate_export(self):
         opts = {'noExclude': self.migrate_no_exclude_var.get()}
         try:
@@ -432,16 +529,15 @@ class App(tk.Tk):
         self._attach_run('export', run['id'], self.migrate_export_log)
 
     def _start_migrate_setup(self):
+        list_file = self._migrate_selected_listfile()
+        if not list_file:
+            messagebox.showwarning(APP_TITLE, '请至少勾选一个要安装的软件。\n'
+                                   '（在第 2 步的清单卡片中勾选，或点「全选」）')
+            return
         opts = {'dryRun': self.migrate_dry_var.get(),
                 'skipChoco': self.migrate_skip_choco_var.get(),
-                'onlyPackages': True}
-        if self.migrate_list_var.get() == 'exported':
-            exported = os.path.join(server.CONFIG_DIR, 'winget-packages.exported.txt')
-            if not os.path.isfile(exported):
-                messagebox.showwarning(APP_TITLE, '还没有迁移清单。\n'
-                                       '请先在第 1 步导出本机已装软件，或改用预设清单。')
-                return
-            opts['listFile'] = exported
+                'onlyPackages': True,
+                'listFile': list_file}
         try:
             run = server.start_run('setup', {'options': opts})
         except Exception as e:
@@ -1170,9 +1266,10 @@ class App(tk.Tk):
                             self._load_docker()
                         if kind == 'export':
                             if ok:
-                                # 导出成功 → 自动把安装来源切到迁移清单
+                                # 导出成功 → 自动把安装来源切到迁移清单，并刷新卡片
                                 self.migrate_list_var.set('exported')
                                 self.install_list_var.set('exported')
+                                self._load_migrate_cards()
                                 self._refresh_migrate_state()
                             self._load_packages()
                             self._load_state_bg()

@@ -31,6 +31,7 @@
 - **参考清单（新增）**：`config/winget-packages.unmanaged.txt` 列出厂商安装器（ARP）和商店 MSIX 的**桌面用户应用**（Chrome / Brave / 火绒 / Clash / TradingView 等 25 项），已排除系统组件 / 驱动 / 运行时 / Windows 内置应用
 - **解析健壮性**：支持单空格列分隔、`>版本` 前缀、数字开头包 ID（`7zip.7zip`）、含中文名称
 - **修复**：PS 5.1 下 winget stdout 中文乱码（`Console.OutputEncoding = UTF-8`）
+- **迁移清单卡片**：「一键迁移」第 2 步以卡片形式列出迁移清单软件，支持手动勾选/取消、全选/全不选；安装只装勾选的软件（全选直接使用原清单，部分选择自动生成临时清单）
 
 ## [1.0.0] - 2026-08-19
 
