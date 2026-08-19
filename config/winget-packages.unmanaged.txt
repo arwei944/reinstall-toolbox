@@ -1,15 +1,15 @@
 ﻿# ==============================================================================
-# 参考清单：winget 无对应包的已装应用（仅查看，不可直接迁移）
-# 生成时间: 2026-08-19 23:02:15
+# 参考清单：winget 无对应包的桌面用户应用（仅查看，不可直接迁移）
+# 生成时间: 2026-08-19 23:06:09
 # 这些应用由厂商安装器（ARP）或商店 MSIX 安装，winget 无法直接装回。
 # 如需迁移，请在新电脑上手动安装，或搜索对应 winget 包。
+# 已排除系统组件 / 驱动 / 运行时 / Windows 内置应用。
 # ==============================================================================
 
-# 共 54 项
+# 共 25 项
 
 # [ARP] 5sim  1.0
 # [ARP] AiCoin  2.16.19
-# [ARP] AMD Catalyst Control Center  1.00.0000
 # [ARP] Brave  151.1.93.136
 # [ARP] Clash Verge  2.5.2
 # [ARP] debot.ai  1.0
@@ -18,11 +18,8 @@
 # [ARP] iCloud 备忘录  1.0
 # [ARP] Luban Sms  1.0
 # [ARP] MangoDisk  1.0.4
-# [ARP] Microsoft Visual C++ 2005 Redistributable (x64)  8.0.61186
 # [ARP] NewMax 1.1.14  1.1.14
 # [ARP] Notepad-- 版本 3.7.2  3.7.2
-# [ARP] NVIDIA HD 音频驱动程序 1.3.38.35  1.3.38.35
-# [ARP] NVIDIA 图形驱动程序 456.71  456.71
 # [ARP] OpenChamber 1.18.2  1.18.2
 # [ARP] PriceAI  1.0
 # [ARP] TradingView  1.0
@@ -32,32 +29,7 @@
 # [ARP] 比特浏览器 7.1.4  7.1.4
 # [ARP] 火绒安全软件  6.0.11.2
 # [ARP] 疾驰短信  1.0
-# [MSIX] “开始体验”应用  1.1.200.0
-# [MSIX] Game Speech Window  1.111.30001.0
-# [MSIX] HEIF Image Extensions  1.0.61171.0
 # [MSIX] HRContextMenu  1.0.0.0
-# [MSIX] Microsoft .Net Native Framework Package 2.2  2.2.29512.0
 # [MSIX] Notepad++  1.0.0.0
 # [MSIX] Power Automate  1.0.1420.0
-# [MSIX] Speech Pack - Chinese (Simplified)  1.0.23.0
-# [MSIX] Speech Pack - English (United States)  1.0.28.0
-# [MSIX] VP9 Video Extensions  1.2.6.0
-# [MSIX] Web 媒体扩展  2.1.20.0
-# [MSIX] WebP 映像扩展  1.2.10.0
 # [MSIX] Weixin  1.0.0.0
-# [MSIX] WinAppRuntime.Main.1.4  4000.1309.2056.0
-# [MSIX] WinAppRuntime.Main.1.5  5001.373.1736.0
-# [MSIX] WinAppRuntime.Main.1.8  8000.921.1539.0
-# [MSIX] WinAppRuntime.Singleton  5001.373.1736.0
-# [MSIX] Windows App Runtime DDLM 4000.1049.117.0-x6  4000.1049.117.0
-# [MSIX] Windows App Runtime DDLM 4000.1309.2056.0-x6  4000.1309.2056.0
-# [MSIX] Windows App Runtime DDLM 4000.1309.2056.0-x8  4000.1309.2056.0
-# [MSIX] Windows App Runtime DDLM 5001.373.1736.0-x6  5001.373.1736.0
-# [MSIX] Windows App Runtime DDLM 5001.373.1736.0-x8  5001.373.1736.0
-# [MSIX] Windows Package Manager Source (winget) V2  2026.819.1501.18
-# [MSIX] Windows 安全中心  1000.28000.1.0
-# [MSIX] Windows 计算器  11.2502.2.0
-# [MSIX] Windows 相机  2025.2505.2.0
-# [MSIX] 画图  11.2412.295.0
-# [MSIX] 截图工具  11.2307.59.0
-# [MSIX] 来自设备制造商的 HEVC 视频扩展  2.0.53348.0

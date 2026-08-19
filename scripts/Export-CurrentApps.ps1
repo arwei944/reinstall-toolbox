@@ -151,24 +151,50 @@ $header = @(
 )
 Set-Content -Path $Path -Value ($header + $ids) -Encoding UTF8
 
-# ---- 6. 写出非托管参考清单（ARP/MSIX，仅查看）----
+# ---- 6. 参考清单（ARP/MSIX，仅查看）——只保留桌面用户应用 ----
+$unmanagedUser = @($unmanaged)
 if ($unmanaged.Count -gt 0) {
+    # 排除系统组件 / 驱动 / 运行时 / Windows 内置（按名称关键字匹配）
+    $sysKeywords = @(
+        'WinAppRuntime', 'Windows App Runtime', 'HEIF', 'HEVC', 'WebP', 'VP9',
+        'Web 媒体', '视频扩展', '映像扩展', '图像扩展', 'Media Extension',
+        'Speech Pack', '.Net Native', '.NET Native',
+        'Windows Package Manager Source', 'Xbox', 'Game Speech',
+        'Windows 计算器', 'Windows 相机', 'Windows 安全中心', '截图工具', '画图',
+        '开始体验', 'NVIDIA', 'AMD', 'Visual C++', 'VCRedist'
+    )
+    $before = $unmanaged.Count
+    $unmanagedUser = @($unmanaged | Where-Object {
+        $isSys = $false
+        foreach ($kw in $sysKeywords) {
+            if ($_.Name -like "*$kw*") { $isSys = $true; break }
+        }
+        -not $isSys
+    })
+    $sysExcluded = $before - $unmanagedUser.Count
+    if ($sysExcluded -gt 0) {
+        Write-Log "Excluded $sysExcluded system/driver/runtime app(s) from reference." -Level Info
+    }
+}
+
+if ($unmanagedUser.Count -gt 0) {
     $ref = @(
         '# =============================================================================='
-        '# 参考清单：winget 无对应包的已装应用（仅查看，不可直接迁移）'
+        '# 参考清单：winget 无对应包的桌面用户应用（仅查看，不可直接迁移）'
         '# 生成时间: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
         '# 这些应用由厂商安装器（ARP）或商店 MSIX 安装，winget 无法直接装回。'
         '# 如需迁移，请在新电脑上手动安装，或搜索对应 winget 包。'
+        '# 已排除系统组件 / 驱动 / 运行时 / Windows 内置应用。'
         '# =============================================================================='
         ''
-        ('# 共 {0} 项' -f $unmanaged.Count)
+        ('# 共 {0} 项' -f $unmanagedUser.Count)
         ''
     )
-    foreach ($u in ($unmanaged | Sort-Object Source, Name)) {
+    foreach ($u in ($unmanagedUser | Sort-Object Source, Name)) {
         $ref += ('# [{0}] {1}  {2}' -f $u.Source, $u.Name, $u.Ver)
     }
     Set-Content -Path $UnmanagedPath -Value $ref -Encoding UTF8
-    Write-Log "Unmanaged reference: $($unmanaged.Count) apps -> $UnmanagedPath" -Level Info
+    Write-Log "Unmanaged reference: $($unmanagedUser.Count) user apps -> $UnmanagedPath" -Level Info
 }
 
 # ---- 7. 统计 ----

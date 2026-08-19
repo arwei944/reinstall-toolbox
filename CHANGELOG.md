@@ -28,7 +28,7 @@
 ### 升级（v1.3.0 发现引擎升级）
 
 - **发现引擎升级**：`Export-CurrentApps.ps1` 改用 `winget list` 全量扫描——发现本机已装应用数从旧引擎的 **49 项提升到 108+ 项**（旧引擎用 `winget export` 仅能识别 winget 源包，漏掉厂商安装器和商店应用）
-- **参考清单（新增）**：`config/winget-packages.unmanaged.txt` 分类列出厂商安装器（ARP）和商店 MSIX 应用（Chrome / Brave / 火绒 / NVIDIA 驱动等），供迁移参考
+- **参考清单（新增）**：`config/winget-packages.unmanaged.txt` 列出厂商安装器（ARP）和商店 MSIX 的**桌面用户应用**（Chrome / Brave / 火绒 / Clash / TradingView 等 25 项），已排除系统组件 / 驱动 / 运行时 / Windows 内置应用
 - **解析健壮性**：支持单空格列分隔、`>版本` 前缀、数字开头包 ID（`7zip.7zip`）、含中文名称
 - **修复**：PS 5.1 下 winget stdout 中文乱码（`Console.OutputEncoding = UTF-8`）
 
