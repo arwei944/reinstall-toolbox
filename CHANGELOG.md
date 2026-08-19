@@ -4,6 +4,8 @@
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主.次.补丁）。
 
+## [1.1.0] - 2026-08-19
+
 ## [Unreleased]
 
 ### 新增（v1.1.0 版本管理升级，已完成待发版）
@@ -41,3 +43,4 @@
 - PyInstaller --noconsole 下 PowerShell 子进程句柄挂起问题（stdin=DEVNULL + CREATE_NO_WINDOW）
 - 后端 /api/runs/{id} 路由解析错误
 - PowerShell 5.1 对无 BOM UTF-8 脚本的 GBK 误读（脚本统一 UTF-8 BOM）
+
