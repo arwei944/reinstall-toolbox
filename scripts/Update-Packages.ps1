@@ -40,7 +40,11 @@ elseif ($ListFile) {
     $packages = Read-PackageList -Path $ListFile
     Write-Log "Checking installed status for $($packages.Count) listed packages..." -Level Info -LogFile $logFile
     $targets = @()
-    foreach ($pkg in $packages) {
+    foreach ($entry in $packages) {
+        # 兼容 'id@version'（版本策略仅用于安装；升级始终取最新）
+        $pkg = $entry
+        $at = $entry.IndexOf('@')
+        if ($at -gt 0) { $pkg = $entry.Substring(0, $at).Trim() }
         $null = & winget list --id $pkg --accept-source-agreements --disable-interactivity 2>$null
         if ($LASTEXITCODE -eq 0) { $targets += $pkg }
     }

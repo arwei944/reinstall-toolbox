@@ -33,36 +33,46 @@ $succeeded = @()
 $failed    = @()
 $skipped   = @()
 
-foreach ($pkg in $packages) {
+foreach ($entry in $packages) {
+    # 支持 'id@version' 锁定/指定版本（迁移清单版本策略）
+    $id = $entry; $ver = ''
+    $at = $entry.IndexOf('@')
+    if ($at -gt 0) {
+        $id = $entry.Substring(0, $at).Trim()
+        $ver = $entry.Substring($at + 1).Trim()
+    }
+    $display = $id
+    if ($ver) { $display = "$id@$ver" }
+
     if ($DryRun) {
-        Write-Log "[DRY-RUN] would install: $pkg" -Level Info
+        Write-Log "[DRY-RUN] would install: $display" -Level Info
         continue
     }
 
     # ---- 1. 检查是否已安装（winget list 退出码 0 = 已安装）----
-    Write-Log "Checking: $pkg ..." -Level Info -LogFile $LogFile
-    $null = & winget list --id $pkg --accept-source-agreements --disable-interactivity 2>$null
+    Write-Log "Checking: $display ..." -Level Info -LogFile $LogFile
+    $null = & winget list --id $id --accept-source-agreements --disable-interactivity 2>$null
     if ($LASTEXITCODE -eq 0) {
-        Write-Log "  already installed, skipped: $pkg" -Level Info -LogFile $LogFile
-        $skipped += $pkg
+        Write-Log "  already installed, skipped: $display" -Level Info -LogFile $LogFile
+        $skipped += $display
         continue
     }
 
-    # ---- 2. 安装 ----
-    Write-Log "Installing: $pkg ..." -Level Info -LogFile $LogFile
-    $output = & winget install --id $pkg `
-        --silent `
-        --accept-package-agreements `
-        --accept-source-agreements `
-        --disable-interactivity 2>&1
+    # ---- 2. 安装（指定版本时带 --version）----
+    Write-Log "Installing: $display ..." -Level Info -LogFile $LogFile
+    $installArgs = @('install', '--id', $id, '--silent',
+                     '--accept-package-agreements', '--accept-source-agreements',
+                     '--disable-interactivity')
+    if ($ver) { $installArgs += '--version'; $installArgs += $ver }
+    $output = & winget @installArgs 2>&1
 
     if ($LASTEXITCODE -eq 0) {
-        Write-Log "  OK: $pkg" -Level Ok -LogFile $LogFile
-        $succeeded += $pkg
+        Write-Log "  OK: $display" -Level Ok -LogFile $LogFile
+        $succeeded += $display
     }
     else {
-        Write-Log "  FAILED: $pkg (exit=$LASTEXITCODE)" -Level Error -LogFile $LogFile
-        $failed += $pkg
+        Write-Log "  FAILED: $display (exit=$LASTEXITCODE)" -Level Error -LogFile $LogFile
+        $failed += $display
     }
 }
 

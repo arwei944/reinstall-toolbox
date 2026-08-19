@@ -164,7 +164,7 @@ class App(tk.Tk):
                 opts['listFile'] = exported
             _dbg('autotest: migrate-list variant, listFile=%s' % opts.get('listFile'))
 
-        # 追加验证：升级检测（winget upgrade 子进程）在 windowed exe 下不挂起
+        # 追加验证：升级检测 + 自更新检测在 windowed exe 下不挂起
         def _check_upgrades():
             try:
                 st = server.check_upgrades()
@@ -172,6 +172,12 @@ class App(tk.Tk):
                      % (len(st.get('updates', [])), st.get('exit_code')))
             except Exception as e:
                 _dbg('autotest: upgrade check error=%s' % e)
+            try:
+                ui = server.check_update()
+                _dbg('autotest: update-check err=%r avail=%s'
+                     % (ui.get('error'), ui.get('available')))
+            except Exception as e:
+                _dbg('autotest: update-check error=%s' % e)
         threading.Thread(target=_check_upgrades, daemon=True).start()
 
         run = server.start_run('setup', {'options': opts})
@@ -465,6 +471,38 @@ class App(tk.Tk):
                   activebackground=BG2, activeforeground=TEXT, font=(FONT, FS),
                   command=self._load_packages).pack(side='right')
 
+        # 搜索区（winget search，v1.2.0）
+        sbar = tk.Frame(page, bg=BG)
+        sbar.pack(fill='x', padx=18, pady=(0, 4))
+        tk.Label(sbar, text='🔍 搜索软件', bg=BG, fg=DIM,
+                 font=(FONT, 9)).pack(side='left')
+        self.search_var = tk.StringVar()
+        tk.Entry(sbar, textvariable=self.search_var, bg=LOG_BG, fg=TEXT,
+                 insertbackground=TEXT, relief='flat', font=(FONT, FS),
+                 width=26).pack(side='left', padx=8)
+        tk.Button(sbar, text='搜索', bg=CARD, fg=TEXT, relief='flat',
+                  activebackground=BG2, activeforeground=TEXT, font=(FONT, FS),
+                  command=self._do_search).pack(side='left')
+        tk.Button(sbar, text='＋ 添加选中到清单', bg=ACCENT, fg='#ffffff', relief='flat',
+                  activebackground='#5254cc', activeforeground='#ffffff',
+                  font=(FONT, FS, 'bold'), command=self._add_searched).pack(side='left', padx=8)
+        tk.Label(sbar, text='在 winget 官方源搜索可安装软件，选中后加入清单（可多选）',
+                 bg=BG, fg=FAINT, font=(FONT, 8)).pack(side='left', padx=6)
+
+        # 搜索结果（默认隐藏，搜索后显示）
+        self.search_frame = tk.Frame(page, bg=BG2, bd=1, highlightthickness=1,
+                                     highlightbackground=BORDER)
+        self.search_tree = ttk.Treeview(self.search_frame, columns=('id', 'name', 'ver', 'src'),
+                                        show='headings', height=5, selectmode='extended')
+        for cid, title, width in [('id', '包 ID', 230), ('name', '名称', 220),
+                                  ('ver', '版本', 100), ('src', '源', 80)]:
+            self.search_tree.heading(cid, text=title)
+            self.search_tree.column(cid, width=width, anchor='w')
+        self.search_tree.pack(fill='both', expand=True, padx=8, pady=(8, 2))
+        self.search_state_var = tk.StringVar(value='')
+        tk.Label(self.search_frame, textvariable=self.search_state_var, bg=BG2, fg=DIM,
+                 font=(FONT, 8)).pack(anchor='w', padx=10, pady=(0, 6))
+
         # 卡片视图（滚动）
         self.pkg_container, self.pkg_canvas, self.pkg_inner = make_scrollable_frame(page)
         self.pkg_container.pack(fill='both', expand=True, padx=18, pady=6)
@@ -542,7 +580,10 @@ class App(tk.Tk):
                             font=(FONT, FS), relief='flat', anchor='w',
                             command=lambda: self._pkg_toggle(it))
         cb.pack(side='left', padx=(8, 4))
-        tk.Label(frame, text=it['id'], bg=BG2, fg=TEXT, font=(MONO, FS, 'bold'),
+        disp = it['id']
+        if it.get('version'):
+            disp += '@' + it['version']
+        tk.Label(frame, text=disp, bg=BG2, fg=TEXT, font=(MONO, FS, 'bold'),
                  anchor='w').pack(side='left')
         if it.get('comment'):
             tk.Label(frame, text='# ' + it['comment'], bg=BG2, fg=FAINT,
@@ -565,7 +606,10 @@ class App(tk.Tk):
             elif t in ('section', 'comment'):
                 out.append(it.get('text', ''))
             elif t == 'pkg':
-                line = it['id'] if it['enabled'] else '# ' + it['id']
+                pid = it['id']
+                if it.get('version'):
+                    pid += '@' + it['version']
+                line = pid if it['enabled'] else '# ' + pid
                 if it['enabled'] and it.get('comment'):
                     line += ' # ' + it['comment']
                 out.append(line)
@@ -601,6 +645,64 @@ class App(tk.Tk):
         self.pkg_dirty_var.set('')
         messagebox.showinfo(APP_TITLE, '清单已保存：\n%s' % path)
         self._load_packages()
+
+    def _do_search(self):
+        kw = self.search_var.get().strip()
+        if not kw:
+            messagebox.showinfo(APP_TITLE, '请输入要搜索的软件关键词。')
+            return
+        self.search_state_var.set('搜索中…')
+        self.search_frame.pack(fill='x', padx=18, pady=(0, 4))
+
+        def bg():
+            try:
+                st = server.search_packages(kw)
+            except Exception as e:
+                st = {'available': True, 'results': [], 'error': str(e)}
+            self._ui_q.put(lambda: self._render_search(st))
+        threading.Thread(target=bg, daemon=True).start()
+
+    def _render_search(self, st):
+        self._search_results = st.get('results', []) or []
+        for i in self.search_tree.get_children():
+            self.search_tree.delete(i)
+        if st.get('error'):
+            self.search_state_var.set('搜索失败：%s' % st['error'])
+            return
+        rs = self._search_results
+        self.search_state_var.set('共 %d 条结果' % len(rs))
+        for r in rs:
+            self.search_tree.insert('', 'end', values=(
+                r.get('Id'), r.get('Name'), r.get('Version'), r.get('Source')))
+        if not rs:
+            self.search_tree.insert('', 'end', values=('（无结果）', '', '', ''))
+
+    def _add_searched(self):
+        sel = self.search_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_TITLE, '请先在搜索结果中选择要添加的软件（可多选）。')
+            return
+        ids = []
+        for i in sel:
+            v = self.search_tree.item(i)['values']
+            if v and v[0] and not str(v[0]).startswith('（'):
+                ids.append(str(v[0]))
+        if not ids:
+            messagebox.showinfo(APP_TITLE, '所选行没有有效的包 ID。')
+            return
+        added = 0
+        for pid in ids:
+            if any(it.get('type') == 'pkg' and it.get('id') == pid for it in self.pkg_items):
+                continue
+            self.pkg_items.append({'type': 'pkg', 'text': pid, 'id': pid,
+                                   'version': '', 'enabled': True, 'comment': ''})
+            added += 1
+        if added:
+            self._mark_pkg_dirty()
+            self._render_packages()
+            messagebox.showinfo(APP_TITLE, '已添加 %d 个软件到清单（记得保存）。' % added)
+        else:
+            messagebox.showinfo(APP_TITLE, '所选软件已都在清单中。')
 
     # ---------- 页面：一键安装 ----------
     def _build_install_page(self, page):
@@ -1121,6 +1223,18 @@ class App(tk.Tk):
                 row=i, column=1, sticky='w', pady=5)
         info.columnconfigure(1, weight=1)
 
+        # 更新检测区（v1.2.0 工具自更新）
+        upd = tk.Frame(win, bg=BG2, bd=1, highlightthickness=1, highlightbackground=BORDER)
+        upd.pack(fill='x', padx=20, pady=4)
+        self.upd_state_var = tk.StringVar(value='')
+        tk.Label(upd, textvariable=self.upd_state_var, bg=BG2, fg=DIM, font=(FONT, 9),
+                 justify='left', wraplength=330, anchor='w').pack(side='left', padx=12, pady=8)
+        self.upd_action_btn = tk.Button(upd, text='检查更新', bg=CARD, fg=TEXT, relief='flat',
+                                        activebackground=BG2, activeforeground=TEXT,
+                                        font=(FONT, 9), padx=8, pady=3,
+                                        command=self._check_update_btn)
+        self.upd_action_btn.pack(side='right', padx=8, pady=8)
+
         tk.Label(win, text='最近变更（CHANGELOG.md）', bg=BG, fg=DIM,
                  font=(FONT, 9)).pack(anchor='w', padx=20, pady=(10, 2))
         tk.Label(win, text='版本管理 / 发版工作流见项目根目录 VERSIONING.md',
@@ -1134,6 +1248,68 @@ class App(tk.Tk):
         sb.pack(side='right', fill='y', pady=(0, 14))
         txt.insert('1.0', _read_changelog_head())
         txt.configure(state='disabled')
+
+    # ---------- 工具自更新（v1.2.0） ----------
+    def _check_update_btn(self):
+        self.upd_state_var.set('正在检查更新…')
+        self.upd_action_btn.configure(state='disabled')
+
+        def bg():
+            try:
+                info = server.check_update()
+            except Exception as e:
+                info = {'current': '', 'latest': None, 'available': False, 'error': str(e)}
+            self._ui_q.put(lambda: self._render_update(info))
+        threading.Thread(target=bg, daemon=True).start()
+
+    def _render_update(self, info):
+        self._update_info = info
+        if info.get('error'):
+            self.upd_state_var.set('无法检查更新：%s' % info['error'])
+            self.upd_action_btn.configure(text='检查更新', state='normal',
+                                          command=self._check_update_btn)
+            return
+        cur, latest = info.get('current'), info.get('latest')
+        if info.get('available'):
+            self.upd_state_var.set('发现新版本 v%s（当前 v%s）' % (latest, cur))
+            self.upd_action_btn.configure(text='下载更新', state='normal',
+                                          command=self._download_update_btn)
+        else:
+            self.upd_state_var.set('已是最新版本（v%s）' % cur)
+            self.upd_action_btn.configure(text='重新检查', state='normal',
+                                          command=self._check_update_btn)
+
+    def _download_update_btn(self):
+        self.upd_state_var.set('正在下载新版本…')
+        self.upd_action_btn.configure(state='disabled')
+
+        def bg():
+            try:
+                r = server.download_update()
+            except Exception as e:
+                r = {'ok': False, 'error': str(e)}
+            self._ui_q.put(lambda: self._render_download(r))
+        threading.Thread(target=bg, daemon=True).start()
+
+    def _render_download(self, r):
+        if r.get('ok'):
+            mb = r.get('size', 0) / 1048576.0
+            self.upd_state_var.set('已下载新版本（%.1f MB），点击右侧应用并重启' % mb)
+            self.upd_action_btn.configure(text='应用并重启', state='normal',
+                                          command=self._apply_update_btn)
+        else:
+            self.upd_state_var.set('下载失败：%s' % r.get('error'))
+            self.upd_action_btn.configure(text='重试下载', state='normal',
+                                          command=self._download_update_btn)
+
+    def _apply_update_btn(self):
+        if not messagebox.askyesno(APP_TITLE, '将用下载的新版本替换当前程序并自动重启。\n确定应用更新？'):
+            return
+        r = server.apply_update()
+        if r.get('ok'):
+            self._on_close()
+        else:
+            messagebox.showerror(APP_TITLE, '应用更新失败：%s' % r.get('error'))
 
     def _on_close(self):
         try:

@@ -24,6 +24,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -306,6 +307,17 @@ def _split_inline_comment(rest):
     return rest.strip(), ''
 
 
+def _split_version(entry):
+    """拆 'id@version' -> ('id', 'version')；无 @ 时 version 为空。
+
+    winget 包 ID 不含 @，因此 @ 是安全的分隔符，用于锁定/指定版本。
+    """
+    at = entry.find('@')
+    if at > 0:
+        return entry[:at].strip(), entry[at + 1:].strip()
+    return entry.strip(), ''
+
+
 def parse_package_lines(raw):
     """把清单原文解析成结构化行。
 
@@ -323,19 +335,21 @@ def parse_package_lines(raw):
         if stripped.startswith('#'):
             # 尝试识别"被注释掉的包"（# 后紧跟一个包 ID），便于 UI 里启用
             candidate = stripped.lstrip('#').strip()
-            if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._\-+]+', candidate or ''):
+            if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9@._\-+]*', candidate or ''):
+                pid, pver = _split_version(candidate)
                 items.append({
                     'type': 'pkg', 'text': line,
-                    'id': candidate, 'enabled': False, 'comment': '',
+                    'id': pid, 'version': pver, 'enabled': False, 'comment': '',
                 })
             else:
                 items.append({'type': 'comment', 'text': line})
             continue
         pkg_id, inline = _split_inline_comment(stripped)
         if pkg_id:
+            pid, pver = _split_version(pkg_id)
             items.append({
                 'type': 'pkg', 'text': line,
-                'id': pkg_id, 'enabled': True, 'comment': inline,
+                'id': pid, 'version': pver, 'enabled': True, 'comment': inline,
             })
         else:
             items.append({'type': 'comment', 'text': line})
@@ -354,13 +368,16 @@ def render_package_lines(items):
         elif t == 'comment':
             out.append(it.get('text', ''))
         elif t == 'pkg':
+            pid = it.get('id', '')
+            if it.get('version'):
+                pid += '@' + it['version']
             if it.get('enabled'):
-                line = it.get('id', '')
+                line = pid
                 if it.get('comment'):
                     line += ' # ' + it['comment']
                 out.append(line)
             else:
-                out.append('# ' + it.get('id', ''))
+                out.append('# ' + pid)
     return '\n'.join(out)
 
 
@@ -469,7 +486,113 @@ def get_version():
         'release_date': data.get('release_date'),
         'summary': data.get('summary', ''),
         'repository': data.get('repository'),
+        'update_url': data.get('update_url') or '',
     }
+
+
+# ---------------------------------------------------------------------------
+# 工具自更新（v1.2.0）
+#   更新源 = version.json 的 update_url（或环境变量 ONECLICK_UPDATE_URL）。
+#   远程 version.json 结构相同，另可带 exe_url 指向新 exe 下载地址。
+# ---------------------------------------------------------------------------
+def _ver_key(v):
+    """把版本号字符串转成可比较的元组（取前 3 个数字段）。"""
+    parts = re.findall(r'\d+', v or '0')
+    nums = [int(x) for x in parts[:3]]
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums)
+
+
+def get_update_source():
+    """返回更新源 URL（环境变量优先，其次 version.json 的 update_url）。"""
+    url = os.environ.get('ONECLICK_UPDATE_URL', '') or ''
+    if not url:
+        try:
+            url = get_version()['update_url']
+        except Exception:
+            url = ''
+    return (url or '').strip()
+
+
+def check_update():
+    """检测是否有新版本。返回 {current, latest, available, update_url, exe_url, error}。"""
+    local = get_version()['version']
+    src = get_update_source()
+    if not src:
+        return {'current': local, 'latest': None, 'available': False,
+                'update_url': '', 'exe_url': '', 'error': '未配置更新源（version.json 的 update_url 字段）'}
+    try:
+        with urllib.request.urlopen(src, timeout=20) as resp:
+            data = json.loads(resp.read().decode('utf-8-sig'))
+        latest = str(data.get('version', '') or '')
+        exe_url = str(data.get('exe_url', '') or '')
+        available = bool(latest) and _ver_key(latest) > _ver_key(local)
+        return {'current': local, 'latest': latest or None, 'available': available,
+                'update_url': src, 'exe_url': exe_url, 'error': None}
+    except Exception as exc:
+        return {'current': local, 'latest': None, 'available': False,
+                'update_url': src, 'exe_url': '', 'error': str(exc)}
+
+
+def download_update():
+    """下载新 exe 到项目根 _update_new.exe。返回 {'ok', 'path'?, 'size'?, 'error'?}。"""
+    info = check_update()
+    if info.get('error'):
+        return {'ok': False, 'error': info['error']}
+    exe_url = info.get('exe_url')
+    if not exe_url:
+        # 未显式给 exe_url：尝试从 update_url 同目录推导 exe 名
+        base = info.get('update_url', '')
+        if base.endswith('version.json'):
+            exe_url = base[:-len('version.json')] + '一键迁移工具.exe'
+        else:
+            return {'ok': False, 'error': '远程版本信息缺少 exe_url 字段'}
+    dest = os.path.join(PROJECT_ROOT, '_update_new.exe')
+    try:
+        with urllib.request.urlopen(exe_url, timeout=120) as resp, open(dest, 'wb') as f:
+            shutil.copyfileobj(resp, f)
+        return {'ok': True, 'path': dest, 'size': os.path.getsize(dest)}
+    except Exception as exc:
+        return {'ok': False, 'error': str(exc)}
+
+
+def apply_update():
+    """安排替换 exe：生成延迟批处理（拷贝新 exe → 重启），当前进程随后退出。"""
+    new_exe = os.path.join(PROJECT_ROOT, '_update_new.exe')
+    cur_exe = os.path.abspath(sys.executable if getattr(sys, 'frozen', False)
+                              else os.path.join(PROJECT_ROOT, '一键迁移工具.exe'))
+    if not os.path.isfile(new_exe):
+        return {'ok': False, 'error': '没有已下载的新版本文件（请先执行下载更新）'}
+    bat = os.path.join(PROJECT_ROOT, '_apply_update.bat')
+    # 批处理必须用 GBK/ANSI 编码（含中文路径），utf-8 批处理会乱码
+    lines = [
+        '@echo off',
+        'timeout /t 2 /nobreak >nul',
+        'del /f /q "{0}" >nul 2>&1'.format(cur_exe),
+        'copy /y "{0}" "{1}" >nul'.format(new_exe, cur_exe),
+        'del /f /q "{0}" >nul 2>&1'.format(new_exe),
+        'start "" "{0}"'.format(cur_exe),
+        'del /f /q "%~f0" >nul 2>&1',
+    ]
+    try:
+        with open(bat, 'w', encoding='gbk', errors='replace') as f:
+            f.write('\r\n'.join(lines))
+    except Exception as exc:
+        return {'ok': False, 'error': '写入替换脚本失败：' + str(exc)}
+    try:
+        flags = _CREATE_NO_WINDOW
+        if hasattr(subprocess, 'DETACHED_PROCESS'):
+            flags |= subprocess.DETACHED_PROCESS
+        subprocess.Popen(['cmd', '/c', bat], cwd=PROJECT_ROOT,
+                         stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL,
+                         close_fds=True,
+                         creationflags=flags)
+        return {'ok': True}
+    except Exception as exc:
+        return {'ok': False, 'error': '启动替换脚本失败：' + str(exc)}
 
 
 # ---------------------------------------------------------------------------
@@ -578,6 +701,49 @@ def check_upgrades():
         time.sleep(1.0)
     return {'available': True, 'updates': updates,
             'exit_code': code, 'error': err.strip() or None}
+
+
+# winget search 表格（名称 | ID | 版本 | 匹配 | 源），不支持 --format json
+_SEARCH_LINE_RE = re.compile(
+    r'^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9._+\-]*)\s{2,}(\S+)\s{2,}(.+?)\s{2,}(\S+)\s*$'
+)
+
+
+def search_packages(keyword, limit=30):
+    """winget search 关键词，返回 {available, results, error}。
+
+    results: [{Id, Name, Version, Source}]。表格解析，从右往左匹配列。
+    """
+    if not shutil.which('winget'):
+        return {'available': False, 'results': [], 'error': 'winget not found'}
+    kw = (keyword or '').strip()
+    if not kw:
+        return {'available': True, 'results': [], 'error': None}
+    cmd = ['winget', 'search', kw,
+           '--accept-source-agreements', '--disable-interactivity']
+    code, out, err = run_sync(cmd, timeout=60)
+    results = []
+    if code == 0:
+        lines = out.splitlines()
+        data_start = 0
+        for i, line in enumerate(lines):
+            if line.strip() and set(line.strip()) <= set('- '):
+                data_start = i + 1
+        for line in lines[data_start:]:
+            if not line.strip():
+                continue
+            m = _SEARCH_LINE_RE.match(line)
+            if not m:
+                continue
+            name, pkg_id, ver, match_txt, source = m.groups()
+            if pkg_id in ('ID', 'Id') or '名称' in name or 'Name' in name or '匹配' in name:
+                continue
+            results.append({'Id': pkg_id, 'Name': name.strip(),
+                            'Version': ver, 'Source': source})
+            if len(results) >= limit:
+                break
+    return {'available': True, 'results': results,
+            'exit_code': code, 'error': None}
 
 
 # ---------------------------------------------------------------------------
@@ -727,6 +893,13 @@ class Handler(BaseHTTPRequestHandler):
             n = int(query.get('lines', ['300'])[0] or 300)
             self._json(200, {'lines': tail_file(LOG_FILE, n), 'path': LOG_FILE})
 
+        elif api == 'search':
+            q = (query.get('q') or [''])[0]
+            self._json(200, search_packages(q))
+
+        elif api == 'update/check':
+            self._json(200, check_update())
+
         else:
             self._fail(404, 'unknown api: ' + api)
 
@@ -753,6 +926,12 @@ class Handler(BaseHTTPRequestHandler):
             with _LOCK:
                 _CFG_CACHE['data'] = None
             self._json(200, {'ok': True})
+
+        elif api == 'update/download':
+            self._json(200, download_update())
+
+        elif api == 'update/apply':
+            self._json(200, apply_update())
 
         else:
             self._fail(404, 'unknown api: ' + api)

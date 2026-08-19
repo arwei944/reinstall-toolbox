@@ -51,6 +51,33 @@ $cfg = @{
         DisableAnimations   = $false  # 关闭窗口动画（老机器提速）
         HighPerformance     = $false  # 电源计划切换为"高性能"（台式机）
     }
+
+    # ---- Desktop 桌面 ----
+    Desktop   = @{
+        EnableDarkMode           = $false  # 应用深色模式
+        DisableTransparency      = $false  # 关闭任务栏/开始菜单透明效果
+        HideDesktopIcons         = $false  # 隐藏桌面所有图标
+        NumLockOnStart           = $false  # 开机启用数字小键盘
+        ShowThisPCOnDesktop      = $false  # 桌面显示"此电脑"图标
+    }
+
+    # ---- System 系统 ----
+    System    = @{
+        DisableGameBar           = $false  # 关闭游戏栏（Game Bar / 后台录制）
+        DisableAutoPlay          = $false  # 关闭自动播放
+    }
+
+    # ---- Update 更新 ----
+    Update    = @{
+        DisableDriverUpdates     = $false  # 关闭驱动程序自动更新
+        DisableAutoUpdate        = $false  # 关闭 Windows 自动更新（慎重）
+    }
+
+    # ---- LockScreen 锁屏 ----
+    LockScreen = @{
+        DisableLockScreen        = $false  # 禁用锁屏
+        DisableFirstLogonAnimation = $false  # 关闭登录欢迎动画
+    }
 }
 
 # ==============================================================================
@@ -72,6 +99,21 @@ $cfgMeta = @{
     # ---- Performance ----
     'Perf.DisableAnimations'       = '关闭窗口动画'
     'Perf.HighPerformance'         = '电源计划切为高性能'
+    # ---- Desktop ----
+    'Desktop.EnableDarkMode'           = '应用深色模式'
+    'Desktop.DisableTransparency'      = '关闭透明效果'
+    'Desktop.HideDesktopIcons'         = '隐藏桌面图标'
+    'Desktop.NumLockOnStart'           = '开机启用数字小键盘'
+    'Desktop.ShowThisPCOnDesktop'      = '桌面显示"此电脑"'
+    # ---- System ----
+    'System.DisableGameBar'            = '关闭游戏栏/后台录制'
+    'System.DisableAutoPlay'           = '关闭自动播放'
+    # ---- Update ----
+    'Update.DisableDriverUpdates'      = '关闭驱动自动更新'
+    'Update.DisableAutoUpdate'         = '关闭 Windows 自动更新（慎重）'
+    # ---- LockScreen ----
+    'LockScreen.DisableLockScreen'         = '禁用锁屏'
+    'LockScreen.DisableFirstLogonAnimation' = '关闭登录欢迎动画'
 }
 
 # ==============================================================================
@@ -176,6 +218,48 @@ foreach ($groupName in $cfg.Keys) {
                 }
                 'Perf.HighPerformance' {
                     powercfg /setactive SCHEME_MIN
+                }
+
+                # ---- Desktop ----
+                'Desktop.EnableDarkMode' {
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'AppsUseLightTheme' -Value 0 -Type DWord
+                }
+                'Desktop.DisableTransparency' {
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'EnableTransparency' -Value 0 -Type DWord
+                }
+                'Desktop.HideDesktopIcons' {
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'HideIcons' -Value 1 -Type DWord
+                }
+                'Desktop.NumLockOnStart' {
+                    Set-ItemProperty -Path 'HKCU:\Control Panel\Keyboard' -Name 'InitialKeyboardIndicators' -Value '2' -Type String
+                }
+                'Desktop.ShowThisPCOnDesktop' {
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -Name '{20D04FE0-3AEA-1069-A2D8-08002B30309D}' -Value 0 -Type DWord
+                }
+
+                # ---- System ----
+                'System.DisableGameBar' {
+                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue
+                    Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue
+                }
+                'System.DisableAutoPlay' {
+                    Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers' -Name 'DisableAutoplay' -Value 1 -Type DWord
+                }
+
+                # ---- Update ----
+                'Update.DisableDriverUpdates' {
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching' -Name 'SearchOrderConfig' -Value 0 -Type DWord -ErrorAction SilentlyContinue
+                }
+                'Update.DisableAutoUpdate' {
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name 'NoAutoUpdate' -Value 1 -Type DWord -ErrorAction SilentlyContinue
+                }
+
+                # ---- LockScreen ----
+                'LockScreen.DisableLockScreen' {
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' -Name 'NoLockScreen' -Value 1 -Type DWord -ErrorAction SilentlyContinue
+                }
+                'LockScreen.DisableFirstLogonAnimation' {
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name 'EnableFirstLogonAnimation' -Value 0 -Type DWord -ErrorAction SilentlyContinue
                 }
 
                 default {
