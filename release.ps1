@@ -100,12 +100,22 @@ if (-not (Test-Path $clPath)) {
 }
 $cl = [System.IO.File]::ReadAllText($clPath, [System.Text.Encoding]::UTF8)
 $unreleased = '## [Unreleased]'
-if ($cl -notmatch [regex]::Escape($unreleased)) {
+$relIdx = $cl.IndexOf($unreleased)
+if ($relIdx -lt 0) {
     Write-Host "[ERROR] CHANGELOG.md has no [Unreleased] section." -ForegroundColor Red
     exit 1
 }
-$newCl = $cl -replace [regex]::Escape($unreleased),
-    ("## [$newVer] - $today`n`n## [Unreleased]")
+# 把 [Unreleased] 节正文整体移到新版本节下，[Unreleased] 变为空节（Keep a Changelog 规范）
+$afterTitle = $cl.Substring($relIdx + $unreleased.Length)
+$body = $afterTitle
+$nextPos = $afterTitle.IndexOf("`n## ")
+if ($nextPos -ge 0) { $body = $afterTitle.Substring(0, $nextPos) }
+$rest = $afterTitle.Substring($body.Length).TrimStart([char[]]"`r`n `t")
+$body = $body.Trim([char[]]"`r`n `t")
+$newCl = $cl.Substring(0, $relIdx) + "## [$newVer] - $today" +
+    ($(if ($body) { "`n`n$body" } else { '' })) +
+    "`n`n## [Unreleased]" +
+    ($(if ($rest) { "`n`n$rest" } else { '' }))
 if ($DryRun) {
     Write-Host "  [DryRun] CHANGELOG.md: [Unreleased] -> [$newVer] - $today"
 }
