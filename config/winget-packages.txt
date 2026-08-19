@@ -1,0 +1,47 @@
+﻿# ==============================================================================
+# winget 软件包清单
+# ------------------------------------------------------------------------------
+# 每行一个 winget 包 ID，重装后执行 setup.ps1 会按顺序批量安装。
+# 规则：
+#   - "#" 开头为注释
+#   - "[分组]" 为分组标题（仅用于可读性，安装时自动忽略）
+#   - 空行自动忽略
+#   - 所有 ID 均已通过 winget search --id 验证
+#
+# 生成方式（从当前机器导出已装软件，替代手写）：
+#   .\scripts\Export-CurrentApps.ps1 -Path .\config\winget-packages.txt
+# ==============================================================================
+
+[基础工具]
+7zip.7zip                  # 压缩解压
+voidtools.Everything        # 文件搜索
+Notepad++.Notepad++         # 文本编辑器
+Flameshot.Flameshot         # 截图工具
+
+[浏览器]
+Google.Chrome
+Mozilla.Firefox
+Microsoft.Edge
+
+[通讯办公]
+Tencent.WeChat              # 微信
+Tencent.QQ
+Kingsoft.WPSOffice          # WPS Office
+
+[开发工具]
+Git.Git
+GitHub.cli                  # gh 命令行
+Microsoft.VisualStudioCode  # VS Code
+Microsoft.PowerShell        # PowerShell 7
+OpenJS.NodeJS               # Node.js
+Python.Python.3.12          # Python 3.12
+Microsoft.DotNet.SDK.8      # .NET SDK 8
+Docker.DockerDesktop        # Docker Desktop（开发服务运行时）
+
+[终端增强]
+Microsoft.WindowsTerminal
+
+[可选软件（按需取消注释）]
+# SlackTechnologies.Slack
+# Zoom.Zoom
+# Obsidian.Obsidian

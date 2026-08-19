@@ -1,0 +1,71 @@
+# ==============================================================================
+# 开发服务一键拉起（Docker Compose）
+# ------------------------------------------------------------------------------
+# 用途：重装后需要本地开发服务（数据库 / 缓存 / 消息队列等）时，
+#       先装好 Docker Desktop（见 winget-packages.txt），然后：
+#         docker compose -f compose\docker-compose.yml up -d
+#       停止所有服务：
+#         docker compose -f compose\docker-compose.yml down
+# ------------------------------------------------------------------------------
+# 按需增删服务，只需注意端口冲突。
+# ==============================================================================
+
+version: "3.8"
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:16-alpine
+    container_name: dev-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # MySQL 数据库（如不需要可注释）
+  mysql:
+    image: mysql:8.0
+    container_name: dev-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: dev
+      MYSQL_USER: dev
+      MYSQL_PASSWORD: dev
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: dev-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+
+  # RabbitMQ 消息队列（含管理台 http://localhost:15672）
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: dev-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: dev
+      RABBITMQ_DEFAULT_PASS: dev
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+volumes:
+  postgres_data:
+  mysql_data:
+  redis_data:

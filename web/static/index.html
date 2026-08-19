@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一键迁移工具 · Web 控制面板</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg-2: #161922;
+    --card: #1a1e2a;
+    --card-2: #20253a;
+    --border: #2a3045;
+    --border-soft: #232840;
+    --text: #e6e9f2;
+    --text-dim: #9aa3bd;
+    --text-faint: #5d6880;
+    --accent: #6366f1;
+    --accent-2: #8b5cf6;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --sky: #38bdf8;
+    --radius: 12px;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  /* ---------- 顶部 ---------- */
+  header.top {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 22px;
+    background: linear-gradient(180deg, rgba(20,23,34,.96), rgba(15,17,23,.9));
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 4px 14px rgba(99,102,241,.35);
+  }
+  .title-box h1 { font-size: 16px; font-weight: 700; letter-spacing: .3px; }
+  .title-box p { font-size: 12px; color: var(--text-dim); }
+  .spacer { flex: 1; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--card); color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+  .badge.ok .dot { background: var(--green); box-shadow: 0 0 8px rgba(52,211,153,.6); }
+  .badge.warn .dot { background: var(--amber); box-shadow: 0 0 8px rgba(251,191,36,.5); }
+  .badge.err .dot { background: var(--red); box-shadow: 0 0 8px rgba(248,113,113,.5); }
+
+  /* ---------- 导航 ---------- */
+  nav.tabs {
+    display: flex; gap: 4px; padding: 0 18px;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    overflow-x: auto; scrollbar-width: none;
+  }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button {
+    appearance: none; border: none; cursor: pointer;
+    background: transparent; color: var(--text-dim);
+    padding: 12px 16px; font-size: 13.5px; font-weight: 600;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    transition: color .15s, border-color .15s;
+  }
+  nav.tabs button:hover { color: var(--text); }
+  nav.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ---------- 布局 ---------- */
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 22px 60px; }
+  .tab-panel { display: none; animation: fadeIn .2s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .card + .card { margin-top: 14px; }
+  .card h3 {
+    font-size: 13px; font-weight: 700; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: .8px; margin-bottom: 12px;
+  }
+  .card h3 .hint { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-faint); font-size: 12px; }
+
+  .stat {
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .stat .k { font-size: 12px; color: var(--text-dim); }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .v small { font-size: 12px; font-weight: 500; color: var(--text-faint); }
+
+  /* ---------- 按钮 ---------- */
+  .btn {
+    appearance: none; cursor: pointer; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--text);
+    padding: 8px 16px; border-radius: 9px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: transform .06s, box-shadow .15s, background .15s, border-color .15s;
+  }
+  .btn:hover { border-color: var(--accent); box-shadow: 0 3px 12px rgba(0,0,0,.25); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.success { background: linear-gradient(135deg, #059669, #10b981); border-color: transparent; color: #fff; }
+  .btn.danger { background: linear-gradient(135deg, #b91c1c, #ef4444); border-color: transparent; color: #fff; }
+  .btn.ghost { background: transparent; }
+  .btn.sm { padding: 5px 11px; font-size: 12px; border-radius: 7px; }
+  .btn .ico { font-size: 14px; }
+
+  /* ---------- 表单 ---------- */
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+  .field input[type="text"], .field input[type="number"] {
+    background: var(--bg-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 8px 12px;
+    font-size: 13px; font-family: inherit; outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .checkbox { display: flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; }
+  .checkbox input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .checkbox span { font-size: 13px; color: var(--text); }
+  .checkbox small { color: var(--text-faint); }
+
+  .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .radio {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 14px; border: 1px solid var(--border); border-radius: 9px;
+    cursor: pointer; font-size: 13px; background: var(--card); color: var(--text-dim);
+    transition: all .12s; user-select: none;
+  }
+  .radio:hover { border-color: var(--accent); }
+  .radio input { accent-color: var(--accent); }
+  .radio:has(input:checked) { border-color: var(--accent); color: var(--text); background: rgba(99,102,241,.08); }
+
+  /* ---------- 开关 ---------- */
+  .switch { position: relative; width: 38px; height: 22px; flex: 0 0 auto; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider {
+    position: absolute; inset: 0; border-radius: 999px;
+    background: #2e3550; cursor: pointer; transition: background .18s;
+  }
+  .switch .slider::before {
+    content: ""; position: absolute; left: 3px; top: 3px;
+    width: 16px; height: 16px; border-radius: 50%; background: #9aa3bd;
+    transition: transform .18s, background .18s;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(16px); background: #fff; }
+
+  /* ---------- 软件清单 ---------- */
+  .list-switch { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .list-switch button {
+    appearance: none; border: 1px solid var(--border); background: var(--card);
+    color: var(--text-dim); padding: 7px 14px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .12s;
+  }
+  .list-switch button.active { border-color: var(--accent); color: var(--text); background: rgba(99,102,241,.1); }
+  .list-switch button .n { color: var(--accent); font-weight: 700; margin-left: 4px; }
+
+  .group-title {
+    font-size: 12px; font-weight: 700; color: var(--accent-2);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin: 18px 0 8px; padding-left: 2px;
+  }
+  .pkg-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 14px; border: 1px solid var(--border-soft);
+    border-radius: 9px; background: var(--bg-2); margin-bottom: 6px;
+    transition: opacity .15s, border-color .15s;
+  }
+  .pkg-row:has(.switch input:checked) { border-color: rgba(99,102,241,.35); }
+  .pkg-row.disabled { opacity: .55; }
+  .pkg-row .pkg-id { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .pkg-row .pkg-cmt { color: var(--text-faint); font-size: 12px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  .pkg-note { color: var(--text-faint); font-size: 12px; padding: 8px 2px; }
+
+  .editor-wrap { margin-top: 18px; }
+  .editor-wrap textarea {
+    width: 100%; min-height: 260px; resize: vertical;
+    background: var(--bg-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 12px 14px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.65; outline: none;
+  }
+  .editor-wrap textarea:focus { border-color: var(--accent); }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  .bar .spacer { flex: 1; }
+  .dirty-flag { font-size: 12px; color: var(--amber); font-weight: 600; }
+
+  /* ---------- 日志 ---------- */
+  .log-box {
+    background: #0b0d12; border: 1px solid var(--border); border-radius: 10px;
+    height: 360px; overflow-y: auto; padding: 12px 14px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .log-box .ln { display: block; }
+  .log-box .ln.warn { color: var(--amber); }
+  .log-box .ln.err { color: var(--red); }
+  .log-box .ln.ok { color: var(--green); }
+  .log-box .ln.dim { color: var(--text-faint); }
+  .log-box .ln.cmd { color: var(--sky); }
+  .log-box.auto-scroll { overflow-anchor: auto; }
+
+  .run-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .run-head .status-badge {
+    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  }
+  .status-badge.running { background: rgba(56,189,248,.15); color: var(--sky); }
+  .status-badge.finished { background: rgba(52,211,153,.15); color: var(--green); }
+  .status-badge.error { background: rgba(248,113,113,.15); color: var(--red); }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid rgba(56,189,248,.25); border-top-color: var(--sky);
+    animation: spin .8s linear infinite; display: none;
+  }
+  .spinner.on { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- 配置开关 ---------- */
+  .cfg-group { margin-bottom: 8px; }
+  .cfg-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; border: 1px solid var(--border-soft);
+    border-radius: 9px; background: var(--bg-2); margin-bottom: 6px;
+  }
+  .cfg-item .lbl { font-size: 13px; }
+  .cfg-item .key { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
+  .cfg-item .spacer { flex: 1; }
+
+  /* ---------- 容器表格 ---------- */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 13px; border-bottom: 1px solid var(--border-soft); }
+  th { background: var(--card-2); color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+  td { font-family: var(--mono); }
+  td.name { font-weight: 600; color: var(--sky); }
+  tr:last-child td { border-bottom: none; }
+  .state-pill { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .state-pill.running { background: rgba(52,211,153,.15); color: var(--green); }
+  .state-pill.exited { background: rgba(248,113,113,.15); color: var(--red); }
+  .state-pill.paused { background: rgba(251,191,36,.15); color: var(--amber); }
+  .state-pill.unknown { background: rgba(154,163,189,.15); color: var(--text-dim); }
+  .empty-hint { text-align: center; color: var(--text-faint); padding: 28px 10px; font-size: 13px; }
+
+  /* ---------- 提示条 ---------- */
+  .toast-wrap { position: fixed; right: 20px; bottom: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 9px;
+    padding: 11px 15px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    animation: slideIn .2s ease; max-width: 360px;
+  }
+  .toast.ok { border-left-color: var(--green); }
+  .toast.err { border-left-color: var(--red); }
+  .toast.warn { border-left-color: var(--amber); }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+  .notice {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: rgba(251,191,36,.07); border: 1px solid rgba(251,191,36,.25);
+    color: var(--amber); border-radius: 10px; padding: 10px 14px; font-size: 12.5px;
+  }
+  .notice.info { background: rgba(56,189,248,.07); border-color: rgba(56,189,248,.25); color: var(--sky); }
+
+  footer { text-align: center; color: var(--text-faint); font-size: 12px; padding: 18px 0 30px; }
+  @media (max-width: 720px) {
+    main { padding: 14px 12px 40px; }
+    header.top { padding: 10px 14px; flex-wrap: wrap; }
+    .pkg-row .pkg-cmt { max-width: 110px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo">🚀</div>
+  <div class="title-box">
+    <h1>一键迁移工具</h1>
+    <p>重装后快速安装软件与服务</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="badges" id="envBadges">
+    <span class="badge"><span class="dot"></span>加载中…</span>
+  </div>
+</header>
+
+<nav class="tabs" id="mainTabs">
+  <button data-tab="packages" class="active">📦 软件清单</button>
+  <button data-tab="install">⚡ 一键安装</button>
+  <button data-tab="config">🛠 系统配置</button>
+  <button data-tab="docker">🐳 Docker 服务</button>
+  <button data-tab="export">📤 导出清单</button>
+  <button data-tab="log">📜 运行日志</button>
+</nav>
+
+<main>
+  <!-- ============ 软件清单 ============ -->
+  <section class="tab-panel active" id="panel-packages">
+    <div class="card">
+      <h3>软件清单 <span class="hint">勾选启用的软件将在安装阶段批量安装 · 修改后记得保存</span></h3>
+      <div class="list-switch" id="listSwitch"></div>
+      <div id="pkgView"><div class="empty-hint">加载中…</div></div>
+      <div class="bar">
+        <span class="dirty-flag" id="pkgDirty" style="display:none">● 有未保存的修改</span>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" id="btnPkgRawToggle">✏️ 编辑原始文本</button>
+        <button class="btn sm" id="btnPkgReload">↻ 重新加载</button>
+        <button class="btn primary" id="btnPkgSave">💾 保存清单</button>
+      </div>
+      <div class="editor-wrap" id="rawEditorWrap" style="display:none">
+        <textarea id="rawEditor" spellcheck="false"></textarea>
+        <div class="bar">
+          <span class="pkg-note">高级模式：直接编辑清单文本，格式为每行一个包 ID，`#` 注释，`[分组]` 标题。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 一键安装 ============ -->
+  <section class="tab-panel" id="panel-install">
+    <div class="grid two">
+      <div class="card">
+        <h3>安装选项</h3>
+        <div class="field" style="margin-bottom:14px">
+          <label>执行模式</label>
+          <div class="radio-group">
+            <label class="radio"><input type="radio" name="mode" value="full" checked> 完整安装</label>
+            <label class="radio"><input type="radio" name="mode" value="packages"> 仅安装软件</label>
+            <label class="radio"><input type="radio" name="mode" value="config"> 仅系统配置</label>
+          </div>
+        </div>
+        <label class="checkbox" style="margin-bottom:10px">
+          <input type="checkbox" id="optDryRun"> <span>演练模式（DryRun）<small> · 只展示将执行的操作，不实际安装/修改</small></span>
+        </label>
+        <label class="checkbox" style="margin-bottom:16px">
+          <input type="checkbox" id="optSkipChoco"> <span>跳过 Chocolatey 软件<small> · 仅使用 winget 安装</small></span>
+        </label>
+        <div class="bar">
+          <button class="btn primary" id="btnRunSetup">▶ 开始安装</button>
+          <button class="btn" id="btnRunSetupDry">👁 演练运行</button>
+        </div>
+        <div class="notice" style="margin-top:14px">
+          ⚠️ 完整安装会下载数 GB 软件并修改系统设置，建议先以演练模式确认范围。执行系统配置需要管理员权限。
+        </div>
+      </div>
+      <div class="card">
+        <h3>实时输出 <span class="hint" id="runStatusText">暂无任务</span></h3>
+        <div class="run-head">
+          <div class="spinner" id="runSpinner"></div>
+          <span class="status-badge" id="runStatusBadge" style="display:none"></span>
+        </div>
+        <div class="log-box" id="runLog"><div class="empty-hint">点击上方按钮开始安装，输出会实时显示在这里。</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>历史任务 <span class="hint">最近 20 次运行</span></h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>类型</th><th>状态</th><th>退出码</th><th>行数</th><th>开始时间</th></tr></thead>
+          <tbody id="runHistoryBody"><tr><td colspan="6" class="empty-hint">暂无历史</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 系统配置 ============ -->
+  <section class="tab-panel" id="panel-config">
+    <div class="card">
+      <h3>系统微调 <span class="hint">默认全部关闭 · 保存后写入 system-config.json，安装时按需应用</span></h3>
+      <div id="cfgGroups"><div class="empty-hint">加载中…</div></div>
+      <div class="bar">
+        <span class="dirty-flag" id="cfgDirty" style="display:none">● 有未保存的修改</span>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" id="btnCfgReset">↺ 重置为默认（全部关闭）</button>
+        <button class="btn primary" id="btnCfgSave">💾 保存配置</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Docker 服务 ============ -->
+  <section class="tab-panel" id="panel-docker">
+    <div class="grid two">
+      <div class="card">
+        <h3>开发服务编排</h3>
+        <p style="color:var(--text-dim); font-size:13px; margin-bottom:12px">
+          通过 <code style="color:var(--sky)">docker compose</code> 一键拉起开发常用服务（PostgreSQL / MySQL / Redis / RabbitMQ）。
+        </p>
+        <div class="bar">
+          <button class="btn success" id="btnComposeUp">🔼 启动服务 (up -d)</button>
+          <button class="btn" id="btnComposePull">⬇ 拉取镜像 (pull)</button>
+          <button class="btn danger" id="btnComposeDown">⏹ 停止服务 (down)</button>
+        </div>
+        <div class="notice info" style="margin-top:14px">
+          💡 需要已安装并启动 Docker Desktop，且当前登录用户有权限运行 docker。
+        </div>
+      </div>
+      <div class="card">
+        <h3>容器状态 <span class="hint" id="composeStateText"></span></h3>
+        <div id="composeView"><div class="empty-hint">加载中…</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Compose 操作输出</h3>
+      <div class="log-box" id="composeLog"><div class="empty-hint">暂无操作。</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 导出清单 ============ -->
+  <section class="tab-panel" id="panel-export">
+    <div class="grid two">
+      <div class="card">
+        <h3>导出当前已装软件</h3>
+        <p style="color:var(--text-dim); font-size:13px; margin-bottom:12px">
+          在<strong>旧电脑</strong>上运行此功能，把当前已安装的 winget 应用导出为清单；新电脑上保存到
+          <code style="color:var(--sky)">config\winget-packages.txt</code> 即可一键装回。
+        </p>
+        <div class="field" style="margin-bottom:12px">
+          <label>目标文件（留空则导出到 config\winget-packages.exported.txt）</label>
+          <input type="text" id="exportPath" placeholder="例如：config\winget-packages.txt">
+        </div>
+        <label class="checkbox" style="margin-bottom:14px">
+          <input type="checkbox" id="optNoExclude"> <span>不过滤运行时依赖<small> · 默认排除 18 个 SDK 运行时</small></span>
+        </label>
+        <button class="btn primary" id="btnRunExport">📤 开始导出</button>
+      </div>
+      <div class="card">
+        <h3>导出输出</h3>
+        <div class="log-box" id="exportLog"><div class="empty-hint">暂无操作。</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 运行日志 ============ -->
+  <section class="tab-panel" id="panel-log">
+    <div class="card">
+      <div class="bar">
+        <h3 style="margin:0">setup.log <span class="hint" id="logMeta"></span></h3>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btnLogRefresh">↻ 刷新</button>
+      </div>
+      <div class="log-box" id="fileLog" style="height:480px"><div class="empty-hint">加载中…</div></div>
+    </div>
+  </section>
+</main>
+
+<footer>一键迁移工具 · 本地控制面板 · 仅监听 127.0.0.1</footer>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   一键迁移工具前端
+   ============================================================ */
+const $  = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
+  if (!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  return data;
+}
+const apiGet  = p => api(p);
+const apiPost = (p, body) => api(p, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+const apiPut  = (p, body) => api(p, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+
+/* ---------- Toast ---------- */
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  $('#toastWrap').appendChild(el);
+  setTimeout(() => el.remove(), 3800);
+}
+
+/* ---------- Tabs ---------- */
+$$('#mainTabs button').forEach(btn => btn.addEventListener('click', () => {
+  $$('#mainTabs button').forEach(b => b.classList.remove('active'));
+  $$('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  $('#panel-' + btn.dataset.tab).classList.add('active');
+  const onEnter = { packages: loadPackagesIfNeeded, config: loadConfigIfNeeded,
+                    docker: refreshCompose, log: refreshFileLog };
+  (onEnter[btn.dataset.tab] || (()=>{}))();
+}));
+
+/* ---------- 环境状态 ---------- */
+async function refreshState() {
+  try {
+    const s = await apiGet('/api/state');
+    const badges = [];
+    badges.push({ cls: s.admin ? 'ok' : 'warn', txt: s.admin ? '管理员权限' : '非管理员' });
+    if (s.winget)  badges.push({ cls: 'ok', txt: 'winget ' + s.winget.split('\n')[0] });
+    else           badges.push({ cls: 'err', txt: 'winget 不可用' });
+    if (s.docker)  badges.push({ cls: 'ok', txt: 'docker 已装' });
+    else           badges.push({ cls: 'warn', txt: 'docker 未装' });
+    if (s.pwsh)    badges.push({ cls: 'ok', txt: 'pwsh 已装' });
+    $('#envBadges').innerHTML = badges.map(b =>
+      `<span class="badge ${b.cls}"><span class="dot"></span>${esc(b.txt)}</span>`).join('') +
+      `<span class="badge"><span class="dot"></span>端口 ${s.port}</span>`;
+    renderListSwitcher(s.lists);
+  } catch (e) {
+    $('#envBadges').innerHTML = `<span class="badge err"><span class="dot"></span>无法连接后端：${esc(e.message)}</span>`;
+  }
+}
+
+/* ---------- 软件清单 ---------- */
+let currentList = 'winget';
+let pkgState = null;      // 当前加载的 items
+let pkgDirty = false;
+let listSwitcherState = null;
+
+function renderListSwitcher(lists) {
+  listSwitcherState = lists;
+  const names = [
+    ['winget',   '主清单'],
+    ['choco',    'Chocolatey'],
+    ['exported', '导出清单'],
+  ];
+  $('#listSwitch').innerHTML = names.map(([key, label]) => {
+    const c = lists && lists[key];
+    const n = c ? `<span class="n">${c.enabled}</span>` : '';
+    return `<button data-list="${key}" class="${key === currentList ? 'active' : ''}">${label}${n}</button>`;
+  }).join('');
+  $$('#listSwitch button').forEach(b => b.addEventListener('click', () => {
+    if (pkgDirty && !confirm('当前清单有未保存的修改，切换将丢弃。确定继续？')) return;
+    currentList = b.dataset.list;
+    pkgDirty = false; updatePkgDirty();
+    renderListSwitcher(listSwitcherState);
+    loadPackages(true);
+  }));
+}
+
+async function loadPackagesIfNeeded() { if (!pkgState) await loadPackages(true); }
+
+async function loadPackages(force) {
+  if (!force && pkgState) return;
+  $('#pkgView').innerHTML = '<div class="empty-hint">加载中…</div>';
+  try {
+    const data = await apiGet('/api/packages?list=' + currentList);
+    pkgState = data.items || [];
+    $('#rawEditor').value = data.raw || '';
+    renderPackages();
+  } catch (e) {
+    $('#pkgView').innerHTML = `<div class="empty-hint">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+function renderPackages() {
+  const wrap = $('#pkgView');
+  if (!pkgState.length) { wrap.innerHTML = '<div class="empty-hint">清单为空（或文件不存在）。</div>'; return; }
+  let html = '';
+  for (const it of pkgState) {
+    if (it.type === 'section') {
+      html += `<div class="group-title">${esc(it.text)}</div>`;
+    } else if (it.type === 'pkg') {
+      const on = !!it.enabled;
+      html += `<div class="pkg-row ${on ? '' : 'disabled'}">
+        <label class="switch"><input type="checkbox" data-idx="${pkgState.indexOf(it)}" ${on ? 'checked' : ''}>
+          <span class="slider"></span></label>
+        <span class="pkg-id">${esc(it.id)}</span>
+        ${it.comment ? `<span class="pkg-cmt"># ${esc(it.comment)}</span>` : ''}
+      </div>`;
+    }
+  }
+  wrap.innerHTML = html;
+  $$('.pkg-row input[type=checkbox]', wrap).forEach(cb => cb.addEventListener('change', e => {
+    const idx = +e.target.dataset.idx;
+    const it = pkgState[idx];
+    if (it) { it.enabled = e.target.checked; markPkgDirty(); renderPackages(); }
+  }));
+}
+
+function markPkgDirty() {
+  pkgDirty = true; updatePkgDirty();
+}
+
+function updatePkgDirty() {
+  $('#pkgDirty').style.display = pkgDirty ? '' : 'none';
+  const btn = $('#btnPkgSave');
+  btn.classList.toggle('primary', pkgDirty);
+}
+
+function rebuildRawFromItems(items) {
+  const out = [];
+  for (const it of items) {
+    if (it.type === 'blank') out.push('');
+    else if (it.type === 'section') out.push(it.text);
+    else if (it.type === 'comment') out.push(it.text);
+    else if (it.type === 'pkg') {
+      let line = it.enabled ? it.id : '# ' + it.id;
+      if (it.enabled && it.comment) line += ' # ' + it.comment;
+      out.push(line);
+    }
+  }
+  return out.join('\n');
+}
+
+async function savePackages() {
+  let raw;
+  const rawMode = $('#rawEditorWrap').style.display !== 'none';
+  if (rawMode) raw = $('#rawEditor').value;
+  else raw = rebuildRawFromItems(pkgState);
+  try {
+    const r = await apiPut('/api/packages?list=' + currentList, { raw });
+    pkgDirty = false; updatePkgDirty();
+    toast('清单已保存：' + r.path, 'ok');
+    refreshState();
+    await loadPackages(true);
+  } catch (e) { toast('保存失败：' + e.message, 'err'); }
+}
+
+/* ---------- 一键安装 ---------- */
+let activeRun = { id: null, offset: 0, timer: null, kind: '' };
+
+function collectRunOptions() {
+  const opts = { dryRun: $('#optDryRun').checked, skipChoco: $('#optSkipChoco').checked };
+  const mode = $('input[name=mode]:checked').value;
+  if (mode === 'packages') opts.onlyPackages = true;
+  if (mode === 'config')   opts.onlyConfig = true;
+  return opts;
+}
+
+function startSetup(dryRunOverride) {
+  const opts = collectRunOptions();
+  if (dryRunOverride !== undefined) opts.dryRun = dryRunOverride;
+  launchRun('setup', { kind:'setup', options: opts }, 'run');
+}
+
+async function launchRun(kind, payload, logBoxId) {
+  try {
+    const r = await apiPost('/api/run', payload);
+    attachRun(r.runId, logBoxId);
+  } catch (e) { toast('启动失败：' + e.message, 'err'); }
+}
+
+function attachRun(runId, logBoxId) {
+  stopPolling();
+  const logBox = document.getElementById(logBoxId);
+  const spinner = $('#runSpinner');
+  const badge = $('#runStatusBadge');
+  const statusText = $('#runStatusText');
+  if (!logBox) return;
+  logBox.innerHTML = '<span class="ln dim">▶ 任务已启动（' + runId + '）…</span>';
+  spinner.classList.add('on');
+  badge.style.display = ''; badge.className = 'status-badge running'; badge.textContent = '运行中';
+  statusText.textContent = '正在运行 ' + runId;
+  activeRun = { id: runId, offset: 0, logBoxId, kind: 'run' };
+  activeRun.timer = setInterval(pollRun, 900);
+}
+
+function stopPolling() {
+  if (activeRun.timer) { clearInterval(activeRun.timer); activeRun.timer = null; }
+}
+
+async function pollRun() {
+  if (!activeRun.id) return;
+  try {
+    const d = await apiGet(`/api/runs/${activeRun.id}?offset=${activeRun.offset}`);
+    const logBox = $('#' + activeRun.logBoxId);
+    if (d.delta && d.delta.length && logBox) {
+      logBox.insertAdjacentHTML('beforeend', d.delta.map(clsLogLine).join(''));
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+    activeRun.offset = d.newOffset;
+    if (d.status !== 'running') {
+      finishRun(d);
+    }
+  } catch (_) { /* 临时网络错误，等待下次轮询 */ }
+}
+
+function clsLogLine(line) {
+  let cls = '';
+  const t = line.trim();
+  if (/^(ok|成功|✓|✅|已安装|完成)/.test(t)) cls = 'ok';
+  else if (/^(err|error|失败|✗|❌)/i.test(t)) cls = 'err';
+  else if (/^(warn|warning|注意|⚠)/i.test(t)) cls = 'warn';
+  else if (/^&|^\s*powershell|^\s*winget|^\s*docker/.test(t)) cls = 'cmd';
+  return `<span class="ln ${cls}">${esc(line)}</span>`;
+}
+
+function finishRun(d) {
+  stopPolling();
+  const badge = $('#runStatusBadge');
+  const spinner = $('#runSpinner');
+  const statusText = $('#runStatusText');
+  spinner.classList.remove('on');
+  const ok = d.status === 'finished' && d.exit_code === 0;
+  badge.className = 'status-badge ' + (ok ? 'finished' : (d.status === 'error' ? 'error' : 'finished'));
+  badge.textContent = d.status === 'error' ? '错误' : (ok ? '完成 · 退出码 0' : '结束 · 退出码 ' + d.exit_code);
+  statusText.textContent = '';
+  const logBox = $('#' + activeRun.logBoxId);
+  if (logBox) {
+    logBox.insertAdjacentHTML('beforeend',
+      `<span class="ln ${ok ? 'ok' : 'err'}">${ok ? '✔ 任务完成' : '✘ 任务结束，退出码 ' + d.exit_code}</span>`);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+  toast(ok ? '任务执行完成' : '任务执行结束（退出码 ' + d.exit_code + '）', ok ? 'ok' : 'warn');
+  activeRun = { id: null, offset: 0, timer: null, logBoxId: '' };
+  refreshState();
+  refreshRunHistory();
+}
+
+async function refreshRunHistory() {
+  try {
+    const d = await apiGet('/api/runs');
+    const rows = d.runs.map(r => {
+      const st = r.status;
+      const ok = st === 'finished' && r.exit_code === 0;
+      const cls = st === 'running' ? 'running' : (st === 'error' || (st === 'finished' && !ok)) ? 'error' : 'finished';
+      const t = new Date(r.started * 1000);
+      const ts = `${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
+      return `<tr>
+        <td>${esc(r.id)}</td><td>${esc(r.kind)}</td>
+        <td><span class="status-badge ${cls}">${st === 'running' ? '运行中' : (st === 'error' ? '错误' : (ok ? '完成' : '退出 ' + r.exit_code))}</span></td>
+        <td>${r.exit_code === null ? '—' : r.exit_code}</td>
+        <td>${r.lines}</td><td>${ts}</td></tr>`;
+    }).join('');
+    $('#runHistoryBody').innerHTML = rows || '<tr><td colspan="6" class="empty-hint">暂无历史</td></tr>';
+  } catch (_) {}
+}
+
+/* ---------- 系统配置 ---------- */
+let cfgItems = [];
+let cfgDirty = false;
+let cfgLoaded = false;
+
+async function loadConfigIfNeeded() { if (!cfgLoaded) await loadConfig(); }
+
+async function loadConfig() {
+  $('#cfgGroups').innerHTML = '<div class="empty-hint">加载中…</div>';
+  try {
+    const d = await apiGet('/api/system-config');
+    cfgItems = d.items || [];
+    cfgLoaded = true;
+    renderConfig();
+  } catch (e) {
+    $('#cfgGroups').innerHTML = `<div class="empty-hint">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+function renderConfig() {
+  const groups = {};
+  for (const it of cfgItems) (groups[it.group] = groups[it.group] || []).push(it);
+  const wrap = $('#cfgGroups');
+  if (!cfgItems.length) { wrap.innerHTML = '<div class="empty-hint">无可用配置项。</div>'; return; }
+  wrap.innerHTML = Object.entries(groups).map(([g, items]) => `
+    <div class="cfg-group">
+      <div class="group-title">${esc(g)}</div>
+      ${items.map(it => `
+        <div class="cfg-item">
+          <div>
+            <div class="lbl">${esc(it.label)}</div>
+            <div class="key">${esc(it.group)}.${esc(it.key)}</div>
+          </div>
+          <div class="spacer"></div>
+          <label class="switch"><input type="checkbox" data-idx="${cfgItems.indexOf(it)}" ${it.enabled ? 'checked' : ''}>
+            <span class="slider"></span></label>
+        </div>`).join('')}
+    </div>`).join('');
+  $$('.cfg-item input[type=checkbox]', wrap).forEach(cb => cb.addEventListener('change', e => {
+    const idx = +e.target.dataset.idx;
+    if (cfgItems[idx]) { cfgItems[idx].enabled = e.target.checked; cfgDirty = true; updateCfgDirty(); }
+  }));
+}
+
+function updateCfgDirty() {
+  $('#cfgDirty').style.display = cfgDirty ? '' : 'none';
+  $('#btnCfgSave').classList.toggle('primary', cfgDirty);
+}
+
+async function saveConfig() {
+  try {
+    const payload = cfgItems.map(it => ({ group: it.group, key: it.key, enabled: !!it.enabled }));
+    const r = await apiPut('/api/system-config', { items: payload });
+    cfgDirty = false; updateCfgDirty();
+    toast('系统配置已保存', 'ok');
+    refreshState();
+  } catch (e) { toast('保存失败：' + e.message, 'err'); }
+}
+
+async function resetConfig() {
+  if (!confirm('确定把所有系统配置项重置为默认（全部关闭）？')) return;
+  try {
+    await apiPost('/api/system-config/reset', {});
+    cfgLoaded = false;
+    toast('已重置为默认配置', 'ok');
+    await loadConfig();
+    refreshState();
+  } catch (e) { toast('重置失败：' + e.message, 'err'); }
+}
+
+/* ---------- Docker ---------- */
+async function refreshCompose() {
+  try {
+    const d = await apiGet('/api/compose/status');
+    $('#composeStateText').textContent = d.available ? '' : '· docker 不可用';
+    const view = $('#composeView');
+    if (!d.available) {
+      view.innerHTML = '<div class="empty-hint">Docker 未安装或未运行。请先安装并启动 Docker Desktop。</div>';
+      return;
+    }
+    if (!d.containers || !d.containers.length) {
+      view.innerHTML = '<div class="empty-hint">没有运行中的服务。点击「启动服务」拉起 compose 服务。</div>';
+      return;
+    }
+    const rows = d.containers.map(c => {
+      const name = c.Name || c.name || '—';
+      const service = c.Service || c.service || '';
+      const state = c.State || c.state || 'unknown';
+      const ports = c.Ports || c.ports || '';
+      const stateCls = /running/i.test(state) ? 'running' : /exited/i.test(state) ? 'exited' : /paused/i.test(state) ? 'paused' : 'unknown';
+      const stateTxt = /running/i.test(state) ? '运行中' : /exited/i.test(state) ? '已退出' : /paused/i.test(state) ? '已暂停' : state;
+      return `<tr><td class="name">${esc(name)}</td><td>${esc(service)}</td>
+        <td><span class="state-pill ${stateCls}">${esc(stateTxt)}</span></td><td>${esc(ports)}</td></tr>`;
+    }).join('');
+    view.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>名称</th><th>服务</th><th>状态</th><th>端口</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  } catch (e) {
+    $('#composeView').innerHTML = `<div class="empty-hint">状态获取失败：${esc(e.message)}</div>`;
+  }
+}
+
+function composeAction(action) {
+  const logBox = $('#composeLog');
+  logBox.innerHTML = `<span class="ln dim">▶ docker compose ${action} …</span>`;
+  apiPost('/api/compose/' + action, {}).then(r => {
+    const el = $('#composeLog');
+    attachRunTo(r.runId, el);
+  }).catch(e => {
+    logBox.insertAdjacentHTML('beforeend', `<span class="ln err">✘ 启动失败：${esc(e.message)}</span>`);
+  });
+}
+
+function attachRunTo(runId, logBox) {
+  const follow = setInterval(async () => {
+    try {
+      window.__composeOff = window.__composeOff || {};
+      const off = window.__composeOff[runId] || 0;
+      const d = await apiGet(`/api/runs/${runId}?offset=${off}`);
+      if (d.delta && d.delta.length) {
+        logBox.insertAdjacentHTML('beforeend', d.delta.map(clsLogLine).join(''));
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+      window.__composeOff[runId] = d.newOffset;
+      if (d.status !== 'running') {
+        clearInterval(follow);
+        const ok = d.status === 'finished' && d.exit_code === 0;
+        logBox.insertAdjacentHTML('beforeend',
+          `<span class="ln ${ok ? 'ok' : 'err'}">${ok ? '✔ 操作完成' : '✘ 操作结束，退出码 ' + d.exit_code}</span>`);
+        refreshCompose();
+      }
+    } catch (_) {}
+  }, 900);
+}
+
+/* ---------- 导出清单 ---------- */
+function runExport() {
+  const logBox = $('#exportLog');
+  logBox.innerHTML = '<span class="ln dim">▶ 正在导出当前已装软件…</span>';
+  const opts = { noExclude: $('#optNoExclude').checked };
+  const p = $('#exportPath').value.trim();
+  if (p) opts.path = p;
+  apiPost('/api/export', { options: opts }).then(r => {
+    attachRunTo(r.runId, logBox);
+  }).catch(e => {
+    logBox.insertAdjacentHTML('beforeend', `<span class="ln err">✘ 启动失败：${esc(e.message)}</span>`);
+  });
+}
+
+/* ---------- 运行日志文件 ---------- */
+async function refreshFileLog() {
+  try {
+    const d = await apiGet('/api/log?lines=400');
+    const box = $('#fileLog');
+    box.innerHTML = d.lines.map(clsLogLine).join('') || '<div class="empty-hint">日志文件为空。</div>';
+    box.scrollTop = box.scrollHeight;
+    $('#logMeta').textContent = d.path;
+  } catch (e) {
+    $('#fileLog').innerHTML = `<div class="empty-hint">读取失败：${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------- 初始化 ---------- */
+function bindEvents() {
+  $('#btnPkgSave').addEventListener('click', savePackages);
+  $('#btnPkgReload').addEventListener('click', () => loadPackages(true));
+  $('#btnPkgRawToggle').addEventListener('click', () => {
+    const wrap = $('#rawEditorWrap');
+    const show = wrap.style.display === 'none';
+    wrap.style.display = show ? '' : 'none';
+    $('#btnPkgRawToggle').textContent = show ? '👁 返回卡片视图' : '✏️ 编辑原始文本';
+    if (show) $('#rawEditor').value = rebuildRawFromItems(pkgState);
+  });
+  $('#rawEditor').addEventListener('input', () => markPkgDirty());
+
+  $('#btnRunSetup').addEventListener('click', () => startSetup(false));
+  $('#btnRunSetupDry').addEventListener('click', () => startSetup(true));
+  $$('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+    if ($('input[name=mode]:checked').value === 'config') $('#optSkipChoco').checked = false;
+  }));
+
+  $('#btnCfgSave').addEventListener('click', saveConfig);
+  $('#btnCfgReset').addEventListener('click', resetConfig);
+
+  $('#btnComposeUp').addEventListener('click', () => composeAction('up'));
+  $('#btnComposeDown').addEventListener('click', () => composeAction('down'));
+  $('#btnComposePull').addEventListener('click', () => composeAction('pull'));
+
+  $('#btnRunExport').addEventListener('click', runExport);
+  $('#btnLogRefresh').addEventListener('click', refreshFileLog);
+}
+
+(async function init() {
+  bindEvents();
+  await refreshState();
+  await loadPackages(true);
+  await refreshRunHistory();
+})();
+</script>
+</body>
+</html>

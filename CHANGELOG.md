@@ -1,0 +1,43 @@
+# 更新日志
+
+本文件记录「一键迁移工具」的所有显著变更。
+遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
+版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主.次.补丁）。
+
+## [Unreleased]
+
+### 新增（v1.1.0 版本管理升级，已完成待发版）
+
+- 版本管理规范与发版工作流：`VERSIONING.md`（SemVer + Keep a Changelog + 提交规范 + 发版流程）
+- 版本基础设施：`version.json`（唯一版本源）+ `CHANGELOG.md`（变更日志）
+- 自动发版脚本：`release.ps1`（bump 版本 → 更新清单与日志 → 构建 → git 提交 + 打 tag）
+- 工具自身版本管理：窗口标题 / 状态栏显示版本号；「关于 / 版本」对话框（版本、变更、工作流入口）
+- 软件升级管理：「软件升级」页检测本机可升级软件（当前 → 最新版本），一键升级全部 / 选中批量升级
+
+### 下一版设想（v1.2.0，规划中，未开工）
+
+- 工具自更新：检测 GitHub/本地版本差异，自动下载并替换 exe
+- 软件搜索：`winget search` 集成到「软件清单」页
+- 迁移清单版本策略：支持按需固定/选择软件版本
+- 更多系统配置项与模板
+
+## [1.0.0] - 2026-08-19
+
+首个可交付版本：Windows 重装后一键迁移当前电脑软件、从网络自动下载安装。
+
+### 新增
+
+- **脚本引擎**：winget / Chocolatey 批量静默安装（幂等、失败续跑、汇总报告）
+- **系统配置**：Configure-System.ps1 开关模板（任务栏 / 隐私 / 资源管理器 / 性能），默认全关
+- **清单导出**：Export-CurrentApps.ps1 从当前机器导出已装 winget 应用
+- **开发服务**：Docker Compose 模板（PostgreSQL / MySQL / Redis / RabbitMQ）
+- **Web 控制面板**：本地 REST API + 单页前端（软件清单 / 一键安装 / 系统配置 / Docker / 导出 / 日志）
+- **原生桌面窗口**：tkinter GUI，双击 exe 即用（--noconsole 无命令行黑窗）
+- **一键迁移**：默认首页两步向导——旧电脑导出本机已装软件 → 新电脑从网络下载安装
+- **安装清单来源**：预设清单 / 迁移清单可切换，导出后自动联动
+
+### 修复
+
+- PyInstaller --noconsole 下 PowerShell 子进程句柄挂起问题（stdin=DEVNULL + CREATE_NO_WINDOW）
+- 后端 /api/runs/{id} 路由解析错误
+- PowerShell 5.1 对无 BOM UTF-8 脚本的 GBK 误读（脚本统一 UTF-8 BOM）
