@@ -1,8 +1,8 @@
-{
-  "name": "一键迁移工具",
-  "version": "1.2.0",
-  "previous_version": "1.1.0",
-  "release_date": "2026-08-19",
-  "summary": "Windows 重装初始化与软件迁移工具：脚本引擎 + 桌面窗口 + 一键迁移",
-  "repository": "arwei944/reinstall-toolbox"
+﻿{
+    "name":  "一键迁移工具",
+    "version":  "1.3.0",
+    "previous_version":  "1.2.0",
+    "release_date":  "2026-08-21",
+    "summary":  "Windows 重装初始化与软件迁移工具：脚本引擎 + 桌面窗口 + 一键迁移",
+    "repository":  "arwei944/reinstall-toolbox"
 }

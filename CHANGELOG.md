@@ -1,10 +1,10 @@
-# 更新日志
+﻿# 更新日志
 
 本文件记录「一键迁移工具」的所有显著变更。
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（主.次.补丁）。
 
-## [Unreleased]
+## [1.3.0] - 2026-08-21
 
 ### 变更（WebView2 现代前端重构）
 
@@ -31,6 +31,8 @@
 - **分类图标着色**：软件卡片图标方块按类型着色（浏览器蓝 / 通讯绿 / 编辑器紫 / 开发橙 / 文档红 / 工具灰）
 - **交互反馈**：卡片悬停高亮与边框加深；次按钮细边框分层、主按钮纯色苹果蓝
 - **字体优化**：优先 Segoe UI Variable（SF Pro 观感），自动回退 Segoe UI / 微软雅黑
+
+## [Unreleased]
 
 ## [1.1.0] - 2026-08-19
 
@@ -81,5 +83,6 @@
 - PyInstaller --noconsole 下 PowerShell 子进程句柄挂起问题（stdin=DEVNULL + CREATE_NO_WINDOW）
 - 后端 /api/runs/{id} 路由解析错误
 - PowerShell 5.1 对无 BOM UTF-8 脚本的 GBK 误读（脚本统一 UTF-8 BOM）
+
 
 
