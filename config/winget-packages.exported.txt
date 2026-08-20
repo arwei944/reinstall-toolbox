@@ -1,28 +1,33 @@
 ﻿# ==============================================================================
 # 本文件由 Export-CurrentApps.ps1 自动生成（winget list 引擎）
-# 生成时间: 2026-08-21 00:15:47
-# 内容: 本机可迁移的 winget/msstore 源应用（默认已排除运行时依赖）
+# 生成时间: 2026-08-21 01:22:25
+# 内容: 本机可迁移的 winget/msstore 源应用 + 已映射的厂商安装器应用（默认已排除运行时依赖）
 # 重装后使用: .\setup.ps1 或 .\scripts\Install-WingetPackages.ps1
 # ==============================================================================
 
 7zip.7zip
 AntibodySoftware.WizTree
 aristocratos.btop4win
+Brave.Brave
 BrechtSanders.WinLibs.POSIX.UCRT
 ByteDance.Doubao
 ByteDance.Trae.CN
 ByteDance.TraeWork.CN
+ClashVergeRev.ClashVergeRev
 ESEngine.ReasonixDesktop
 Git.Git
 GitHub.cli
 GoLang.Go
+Google.Chrome
 ImputNet.Helium
 LibreHardwareMonitor.LibreHardwareMonitor
 Microsoft.AppInstaller
 Microsoft.DotNet.DesktopRuntime.10
+Microsoft.PowerAutomateDesktop
 Microsoft.PowerShell
 Microsoft.WindowsTerminal
 namazso.PawnIO
+ndd.Notepad--
 Notepad++.Notepad++
 Obsidian.Obsidian
 OpenJS.NodeJS.LTS
@@ -34,5 +39,6 @@ Telegram.TelegramDesktop
 Tencent.WeChat.Universal
 Tencent.WeType
 Tencent.WorkBuddy
+TradingView.TradingViewDesktop
 UB-Mannheim.TesseractOCR
 UPX.UPX

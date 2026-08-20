@@ -115,7 +115,42 @@ foreach ($rawLine in ($text -split "`r?`n")) {
 
 # ---- 3. 分类 ----
 $migratable = @($rows | Where-Object { $_.Source -eq 'winget' -or $_.Source -eq 'msstore' })
-$unmanaged  = @($rows | Where-Object { $_.Source -eq 'ARP' -or $_.Source -eq 'MSIX' })
+
+# ---- 3.5 ARP/MSIX 桌面应用 → winget 包映射 ----
+# 厂商安装器/商店应用（ARP/MSIX）在 winget 中常有对应包（如 Google Chrome → Google.Chrome）。
+# 映射命中的桌面应用并入主迁移清单，重装后 winget 可直接装回；未命中的保留参考清单。
+$arpToWinget = [ordered]@{
+    'Google Chrome'  = 'Google.Chrome'
+    'Brave'          = 'Brave.Brave'
+    'Clash Verge'    = 'ClashVergeRev.ClashVergeRev'
+    'TradingView'    = 'TradingView.TradingViewDesktop'
+    'Notepad--'      = 'ndd.Notepad--'
+    'Power Automate' = 'Microsoft.PowerAutomateDesktop'
+    'Weixin'         = 'Tencent.WeChat.Universal'
+}
+$unmanaged = @($rows | Where-Object { $_.Source -eq 'ARP' -or $_.Source -eq 'MSIX' })
+$mapped = @()
+if ($unmanaged.Count -gt 0) {
+    foreach ($u in $unmanaged) {
+        $mappedId = $null
+        foreach ($key in $arpToWinget.Keys) {
+            if ($u.Name -like "*$key*") { $mappedId = $arpToWinget[$key]; break }
+        }
+        if ($mappedId) {
+            $mapped += [pscustomobject]@{
+                Name   = $u.Name
+                Id     = $mappedId
+                Ver    = $u.Ver
+                Avail  = ''
+                Source = 'winget'   # 标记为可迁移
+            }
+        }
+    }
+    if ($mapped.Count -gt 0) {
+        $migratable = @($migratable) + $mapped
+        Write-Log "Mapped $($mapped.Count) desktop app(s) to winget: $((@($mapped.Id) -join ', '))" -Level Info
+    }
+}
 $total = $rows.Count
 
 # ---- 4. 排除运行时/依赖包（-NoExclude 跳过）----
@@ -144,7 +179,7 @@ $header = @(
     '# =============================================================================='
     '# 本文件由 Export-CurrentApps.ps1 自动生成（winget list 引擎）'
     '# 生成时间: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-    '# 内容: 本机可迁移的 winget/msstore 源应用（默认已排除运行时依赖）'
+    '# 内容: 本机可迁移的 winget/msstore 源应用 + 已映射的厂商安装器应用（默认已排除运行时依赖）'
     '# 重装后使用: .\setup.ps1 或 .\scripts\Install-WingetPackages.ps1'
     '# =============================================================================='
     ''
@@ -164,7 +199,9 @@ if ($unmanaged.Count -gt 0) {
         '开始体验', 'NVIDIA', 'AMD', 'Visual C++', 'VCRedist'
     )
     $before = $unmanaged.Count
+    $mappedNames = @($mapped | ForEach-Object { $_.Name })
     $unmanagedUser = @($unmanaged | Where-Object {
+        if ($mappedNames -contains $_.Name) { return $false }   # 已映射到 winget（已并入主清单）
         $isSys = $false
         foreach ($kw in $sysKeywords) {
             if ($_.Name -like "*$kw*") { $isSys = $true; break }
@@ -180,10 +217,10 @@ if ($unmanaged.Count -gt 0) {
 if ($unmanagedUser.Count -gt 0) {
     $ref = @(
         '# =============================================================================='
-        '# 参考清单：winget 无对应包的桌面用户应用（仅查看，不可直接迁移）'
+        '# 参考清单：未映射到 winget 包的桌面用户应用（仅查看，需手动处理）'
         '# 生成时间: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-        '# 这些应用由厂商安装器（ARP）或商店 MSIX 安装，winget 无法直接装回。'
-        '# 如需迁移，请在新电脑上手动安装，或搜索对应 winget 包。'
+        '# 这些应用由厂商安装器（ARP）或商店 MSIX 安装，winget 无直接对应包。'
+        '# 如需迁移，请在新电脑上手动安装。'
         '# 已排除系统组件 / 驱动 / 运行时 / Windows 内置应用。'
         '# =============================================================================='
         ''
@@ -198,5 +235,5 @@ if ($unmanagedUser.Count -gt 0) {
 }
 
 # ---- 7. 统计 ----
-Write-Log "Scan result: total=$total  migratable=$($migratable.Count)  unmanaged=$($unmanaged.Count)  excluded=$excluded" -Level Ok -LogFile (Join-Path $projectRoot 'setup.log')
+Write-Log "Scan result: total=$total  migratable=$($migratable.Count) (mapped-from-arp=$($mapped.Count))  unmanaged=$($unmanaged.Count)  excluded=$excluded" -Level Ok -LogFile (Join-Path $projectRoot 'setup.log')
 Write-Log "Exported $($ids.Count) packages to: $Path" -Level Ok -LogFile (Join-Path $projectRoot 'setup.log')

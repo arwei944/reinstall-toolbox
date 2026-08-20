@@ -18,7 +18,8 @@
 ### 新增（v1.3.0）
 
 - **发现引擎升级**：导出引擎从 `winget export`（仅发现 49 项）升级为 `winget list` 全量扫描（发现 108+ 项），新增非托管参考清单 `winget-packages.unmanaged.txt`
-- **参考清单精简**：非托管参考清单只保留桌面用户应用（25 项），排除系统组件/驱动/运行时/Windows 内置
+- **参考清单精简**：非托管参考清单只保留桌面用户应用，排除系统组件/驱动/运行时/Windows 内置
+- **桌面应用映射**：厂商安装器/商店应用（ARP/MSIX）自动映射到 winget 对应包并并入主迁移清单——Google Chrome→`Google.Chrome`、Brave→`Brave.Brave`、Clash Verge→`ClashVergeRev.ClashVergeRev`、TradingView→`TradingView.TradingViewDesktop`、Notepad--→`ndd.Notepad--`、Power Automate→`Microsoft.PowerAutomateDesktop`、微信→`Tencent.WeChat.Universal`；迁移清单覆盖 **31 → 37 个**，参考清单仅保留无法映射的 17 项
 - **迁移清单卡片化**：一键迁移页以卡片形式列出已装软件，支持手动勾选/取消、全选/全不选，只安装勾选的软件
 
 ### 变更（macOS 极简风格重构）
