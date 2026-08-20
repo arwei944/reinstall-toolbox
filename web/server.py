@@ -19,12 +19,10 @@ import ctypes
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import threading
 import time
-import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,8 +41,6 @@ WEB_DIR = os.path.join(PROJECT_ROOT, 'web')
 STATIC_DIR = os.path.join(WEB_DIR, 'static')
 CONFIG_DIR = os.path.join(PROJECT_ROOT, 'config')
 LOG_FILE = os.path.join(PROJECT_ROOT, 'setup.log')
-SYSTEM_CONFIG_JSON = os.path.join(CONFIG_DIR, 'system-config.json')
-COMPOSE_FILE = os.path.join(PROJECT_ROOT, 'compose', 'docker-compose.yml')
 VERSION_FILE = os.path.join(PROJECT_ROOT, 'version.json')
 
 LISTS = {
@@ -61,8 +57,6 @@ PORT = int(os.environ.get('PORT', '8787'))
 _LOCK = threading.Lock()
 _RUNS = {}                     # run_id -> dict
 _RUN_ORDER = []                # 保持插入顺序
-_CFG_CACHE = {'data': None, 'ts': 0.0}
-_CFG_CACHE_TTL = 15.0          # 秒
 
 
 # ---------------------------------------------------------------------------
@@ -166,32 +160,6 @@ def build_export_cmd(opts):
     return build_ps_call(r'scripts\Export-CurrentApps.ps1', tokens)
 
 
-def build_compose_cmd(action):
-    """构造 docker compose 命令（up/down/pull）。"""
-    cmd = ['docker', 'compose', '-f', COMPOSE_FILE]
-    if action == 'up':
-        cmd += ['up', '-d']
-    elif action == 'down':
-        cmd += ['down']
-    elif action == 'pull':
-        cmd += ['pull']
-    return cmd
-
-
-def build_upgrade_cmd(opts):
-    """构造升级脚本调用（winget upgrade）。"""
-    tokens = []
-    if opts.get('id'):
-        tokens.append('-Id {0}'.format(ps_quote(opts['id'])))
-    elif opts.get('listFile'):
-        tokens.append('-ListFile {0}'.format(ps_quote(opts['listFile'])))
-    else:
-        tokens.append('-All')
-    if opts.get('dryRun'):
-        tokens.append('-DryRun')
-    return build_ps_call(r'scripts\Update-Packages.ps1', tokens)
-
-
 # ---------------------------------------------------------------------------
 # 运行任务（后台线程 + 轮询）
 # ---------------------------------------------------------------------------
@@ -250,10 +218,6 @@ def start_run(kind, payload):
         cmd = build_setup_cmd(payload.get('options', {}))
     elif kind == 'export':
         cmd = build_export_cmd(payload.get('options', {}))
-    elif kind == 'compose':
-        cmd = build_compose_cmd(payload.get('action', 'up'))
-    elif kind == 'upgrade':
-        cmd = build_upgrade_cmd(payload.get('options', {}))
     else:
         run['status'] = 'error'
         run['error'] = 'unknown kind'
@@ -420,55 +384,6 @@ def count_enabled(name):
 # ---------------------------------------------------------------------------
 # 系统配置（读写 Configure-System.ps1 的开关）
 # ---------------------------------------------------------------------------
-def get_system_config(use_cache=True):
-    now = time.time()
-    if use_cache and _CFG_CACHE['data'] and (now - _CFG_CACHE['ts']) < _CFG_CACHE_TTL:
-        return _CFG_CACHE['data']
-
-    cmd = build_ps_call(r'scripts\Configure-System.ps1', ['-DumpConfig'])
-    code, out, _ = run_sync(cmd, timeout=30)
-    if code != 0:
-        return None
-    text = out.strip()
-    if not text:
-        return None
-    try:
-        # stdout 可能混有尾部换行等，取第一个 { 到最后一个 }
-        start = text.find('{')
-        end = text.rfind('}')
-        if start < 0 or end < start:
-            return None
-        data = json.loads(text[start:end + 1])
-    except ValueError:
-        return None
-
-    result = {
-        'groups': data.get('groups', []),
-        'items': data.get('items', []),
-        'source': 'powershell',
-    }
-    with _LOCK:
-        _CFG_CACHE['data'] = result
-        _CFG_CACHE['ts'] = now
-    return result
-
-
-def save_system_config(items):
-    """items: [{group, key, enabled}] -> 写入 config/system-config.json"""
-    merged = {}
-    for it in items:
-        g = it.get('group', '')
-        k = it.get('key', '')
-        if g and k:
-            merged['{0}.{1}'.format(g, k)] = bool(it.get('enabled'))
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    with open(SYSTEM_CONFIG_JSON, 'w', encoding='utf-8') as f:
-        json.dump(merged, f, ensure_ascii=False, indent=2)
-    with _LOCK:  # 使缓存失效
-        _CFG_CACHE['data'] = None
-    return merged
-
-
 # ---------------------------------------------------------------------------
 # 版本信息
 # ---------------------------------------------------------------------------
@@ -486,113 +401,7 @@ def get_version():
         'release_date': data.get('release_date'),
         'summary': data.get('summary', ''),
         'repository': data.get('repository'),
-        'update_url': data.get('update_url') or '',
     }
-
-
-# ---------------------------------------------------------------------------
-# 工具自更新（v1.2.0）
-#   更新源 = version.json 的 update_url（或环境变量 ONECLICK_UPDATE_URL）。
-#   远程 version.json 结构相同，另可带 exe_url 指向新 exe 下载地址。
-# ---------------------------------------------------------------------------
-def _ver_key(v):
-    """把版本号字符串转成可比较的元组（取前 3 个数字段）。"""
-    parts = re.findall(r'\d+', v or '0')
-    nums = [int(x) for x in parts[:3]]
-    while len(nums) < 3:
-        nums.append(0)
-    return tuple(nums)
-
-
-def get_update_source():
-    """返回更新源 URL（环境变量优先，其次 version.json 的 update_url）。"""
-    url = os.environ.get('ONECLICK_UPDATE_URL', '') or ''
-    if not url:
-        try:
-            url = get_version()['update_url']
-        except Exception:
-            url = ''
-    return (url or '').strip()
-
-
-def check_update():
-    """检测是否有新版本。返回 {current, latest, available, update_url, exe_url, error}。"""
-    local = get_version()['version']
-    src = get_update_source()
-    if not src:
-        return {'current': local, 'latest': None, 'available': False,
-                'update_url': '', 'exe_url': '', 'error': '未配置更新源（version.json 的 update_url 字段）'}
-    try:
-        with urllib.request.urlopen(src, timeout=20) as resp:
-            data = json.loads(resp.read().decode('utf-8-sig'))
-        latest = str(data.get('version', '') or '')
-        exe_url = str(data.get('exe_url', '') or '')
-        available = bool(latest) and _ver_key(latest) > _ver_key(local)
-        return {'current': local, 'latest': latest or None, 'available': available,
-                'update_url': src, 'exe_url': exe_url, 'error': None}
-    except Exception as exc:
-        return {'current': local, 'latest': None, 'available': False,
-                'update_url': src, 'exe_url': '', 'error': str(exc)}
-
-
-def download_update():
-    """下载新 exe 到项目根 _update_new.exe。返回 {'ok', 'path'?, 'size'?, 'error'?}。"""
-    info = check_update()
-    if info.get('error'):
-        return {'ok': False, 'error': info['error']}
-    exe_url = info.get('exe_url')
-    if not exe_url:
-        # 未显式给 exe_url：尝试从 update_url 同目录推导 exe 名
-        base = info.get('update_url', '')
-        if base.endswith('version.json'):
-            exe_url = base[:-len('version.json')] + '一键迁移工具.exe'
-        else:
-            return {'ok': False, 'error': '远程版本信息缺少 exe_url 字段'}
-    dest = os.path.join(PROJECT_ROOT, '_update_new.exe')
-    try:
-        with urllib.request.urlopen(exe_url, timeout=120) as resp, open(dest, 'wb') as f:
-            shutil.copyfileobj(resp, f)
-        return {'ok': True, 'path': dest, 'size': os.path.getsize(dest)}
-    except Exception as exc:
-        return {'ok': False, 'error': str(exc)}
-
-
-def apply_update():
-    """安排替换 exe：生成延迟批处理（拷贝新 exe → 重启），当前进程随后退出。"""
-    new_exe = os.path.join(PROJECT_ROOT, '_update_new.exe')
-    cur_exe = os.path.abspath(sys.executable if getattr(sys, 'frozen', False)
-                              else os.path.join(PROJECT_ROOT, '一键迁移工具.exe'))
-    if not os.path.isfile(new_exe):
-        return {'ok': False, 'error': '没有已下载的新版本文件（请先执行下载更新）'}
-    bat = os.path.join(PROJECT_ROOT, '_apply_update.bat')
-    # 批处理必须用 GBK/ANSI 编码（含中文路径），utf-8 批处理会乱码
-    lines = [
-        '@echo off',
-        'timeout /t 2 /nobreak >nul',
-        'del /f /q "{0}" >nul 2>&1'.format(cur_exe),
-        'copy /y "{0}" "{1}" >nul'.format(new_exe, cur_exe),
-        'del /f /q "{0}" >nul 2>&1'.format(new_exe),
-        'start "" "{0}"'.format(cur_exe),
-        'del /f /q "%~f0" >nul 2>&1',
-    ]
-    try:
-        with open(bat, 'w', encoding='gbk', errors='replace') as f:
-            f.write('\r\n'.join(lines))
-    except Exception as exc:
-        return {'ok': False, 'error': '写入替换脚本失败：' + str(exc)}
-    try:
-        flags = _CREATE_NO_WINDOW
-        if hasattr(subprocess, 'DETACHED_PROCESS'):
-            flags |= subprocess.DETACHED_PROCESS
-        subprocess.Popen(['cmd', '/c', bat], cwd=PROJECT_ROOT,
-                         stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL,
-                         close_fds=True,
-                         creationflags=flags)
-        return {'ok': True}
-    except Exception as exc:
-        return {'ok': False, 'error': '启动替换脚本失败：' + str(exc)}
 
 
 # ---------------------------------------------------------------------------
@@ -600,150 +409,21 @@ def apply_update():
 # ---------------------------------------------------------------------------
 def get_state():
     _, wv, _ = run_sync(['winget', '--version'], timeout=20)
-    _, dv, _ = run_sync(['docker', '--version'], timeout=15)
     _, pv, _ = run_sync(['pwsh', '--version'], timeout=15)
 
     log = tail_file(LOG_FILE, 5)
-    cfg = _CFG_CACHE['data']
-    cfg_enabled = None
-    if cfg:
-        cfg_enabled = sum(1 for i in cfg['items'] if i.get('enabled'))
 
     return {
         'admin': is_admin(),
         'version': get_version()['version'],
         'winget': wv.strip() or None,
-        'docker': dv.strip() or None,
         'pwsh': pv.strip() or None,
         'port': PORT,
         'lists': {name: count_enabled(name) for name in ('winget', 'choco', 'exported')},
-        'config': {'enabled': cfg_enabled, 'has_override': os.path.isfile(SYSTEM_CONFIG_JSON)},
         'log': {'exists': os.path.isfile(LOG_FILE),
                 'size': os.path.getsize(LOG_FILE) if os.path.isfile(LOG_FILE) else 0,
                 'last_lines': log},
     }
-
-
-def compose_status():
-    if not shutil.which('docker'):
-        return {'available': False, 'containers': [], 'error': 'docker not found'}
-    cmd = ['docker', 'compose', '-f', COMPOSE_FILE, 'ps', '--format', 'json']
-    code, out, err = run_sync(cmd, timeout=30)
-    containers = []
-    if code == 0 and out.strip():
-        for line in out.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                obj = json.loads(line)
-                if isinstance(obj, list):
-                    containers.extend(obj)
-                else:
-                    containers.append(obj)
-            except ValueError:
-                continue
-    return {'available': True, 'containers': containers,
-            'exit_code': code, 'error': err.strip() or None}
-
-
-_UPGRADE_LINE_RE = re.compile(
-    r'^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9._+\-]*)\s{2,}(\S+)\s{2,}(\S+)\s{2,}(\S+)\s*$'
-)
-
-
-def parse_upgrade_table(text):
-    """解析 winget upgrade 表格输出为 [{Id, Name, InstalledVersion, AvailableVersion, Source}]。
-
-    winget upgrade 不支持 --format json，只能解析表格。
-    表格结构（列：名称 | ID | 版本 | 可用 | 源），取最后一条分隔线之后的数据行，
-    每行从右往左匹配：源/可用/版本/ID/名称。
-    """
-    updates = []
-    lines = text.splitlines()
-    data_start = 0
-    for i, line in enumerate(lines):
-        if line.strip() and set(line.strip()) <= set('- '):
-            data_start = i + 1
-    for line in lines[data_start:]:
-        if not line.strip():
-            continue
-        m = _UPGRADE_LINE_RE.match(line)
-        if not m:
-            continue
-        name, pkg_id, ver, avail, source = m.groups()
-        if pkg_id in ('ID', 'Id') or '可用' in name or 'Available' in name:
-            continue
-        updates.append({
-            'Id': pkg_id, 'Name': name.strip(),
-            'InstalledVersion': ver, 'AvailableVersion': avail,
-            'Source': source,
-        })
-    return updates
-
-
-def check_upgrades():
-    """检测本机 winget 可升级软件，返回 [{Id, Name, InstalledVersion, AvailableVersion, Source}]。
-
-    winget upgrade 偶发返回空列表（源缓存/网络抖动），空结果自动重试。
-    """
-    if not shutil.which('winget'):
-        return {'available': False, 'updates': [], 'error': 'winget not found'}
-    cmd = ['winget', 'upgrade', '--accept-source-agreements', '--disable-interactivity']
-    updates = []
-    code, out, err = -1, '', ''
-    for attempt in range(3):
-        code, out, err = run_sync(cmd, timeout=90)
-        if code == 0:
-            updates = parse_upgrade_table(out)
-            if updates:
-                break
-        time.sleep(1.0)
-    return {'available': True, 'updates': updates,
-            'exit_code': code, 'error': err.strip() or None}
-
-
-# winget search 表格（名称 | ID | 版本 | 匹配 | 源），不支持 --format json
-_SEARCH_LINE_RE = re.compile(
-    r'^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9._+\-]*)\s{2,}(\S+)\s{2,}(.+?)\s{2,}(\S+)\s*$'
-)
-
-
-def search_packages(keyword, limit=30):
-    """winget search 关键词，返回 {available, results, error}。
-
-    results: [{Id, Name, Version, Source}]。表格解析，从右往左匹配列。
-    """
-    if not shutil.which('winget'):
-        return {'available': False, 'results': [], 'error': 'winget not found'}
-    kw = (keyword or '').strip()
-    if not kw:
-        return {'available': True, 'results': [], 'error': None}
-    cmd = ['winget', 'search', kw,
-           '--accept-source-agreements', '--disable-interactivity']
-    code, out, err = run_sync(cmd, timeout=60)
-    results = []
-    if code == 0:
-        lines = out.splitlines()
-        data_start = 0
-        for i, line in enumerate(lines):
-            if line.strip() and set(line.strip()) <= set('- '):
-                data_start = i + 1
-        for line in lines[data_start:]:
-            if not line.strip():
-                continue
-            m = _SEARCH_LINE_RE.match(line)
-            if not m:
-                continue
-            name, pkg_id, ver, match_txt, source = m.groups()
-            if pkg_id in ('ID', 'Id') or '名称' in name or 'Name' in name or '匹配' in name:
-                continue
-            results.append({'Id': pkg_id, 'Name': name.strip(),
-                            'Version': ver, 'Source': source})
-            if len(results) >= limit:
-                break
-    return {'available': True, 'results': results,
-            'exit_code': code, 'error': None}
 
 
 # ---------------------------------------------------------------------------
@@ -852,13 +532,6 @@ class Handler(BaseHTTPRequestHandler):
             name = (query.get('list') or ['winget'])[0]
             self._json(200, read_list(name))
 
-        elif api == 'system-config':
-            data = get_system_config()
-            if data is None:
-                self._fail(500, 'failed to read system config from Configure-System.ps1')
-            else:
-                self._json(200, data)
-
         elif api == 'runs':
             self._json(200, {'runs': list_runs()})
 
@@ -883,22 +556,9 @@ class Handler(BaseHTTPRequestHandler):
                 'error': run['error'],
             })
 
-        elif api == 'compose/status':
-            self._json(200, compose_status())
-
-        elif api == 'upgrades':
-            self._json(200, check_upgrades())
-
         elif api == 'log':
             n = int(query.get('lines', ['300'])[0] or 300)
             self._json(200, {'lines': tail_file(LOG_FILE, n), 'path': LOG_FILE})
-
-        elif api == 'search':
-            q = (query.get('q') or [''])[0]
-            self._json(200, search_packages(q))
-
-        elif api == 'update/check':
-            self._json(200, check_update())
 
         else:
             self._fail(404, 'unknown api: ' + api)
@@ -914,24 +574,6 @@ class Handler(BaseHTTPRequestHandler):
         elif api == 'export':
             run = start_run('export', body)
             self._json(200, {'runId': run['id'], 'status': run['status']})
-
-        elif api == 'compose/up' or api == 'compose/down' or api == 'compose/pull':
-            action = api.split('/')[1]
-            run = start_run('compose', {'action': action})
-            self._json(200, {'runId': run['id'], 'status': run['status']})
-
-        elif api == 'system-config/reset':
-            if os.path.isfile(SYSTEM_CONFIG_JSON):
-                os.remove(SYSTEM_CONFIG_JSON)
-            with _LOCK:
-                _CFG_CACHE['data'] = None
-            self._json(200, {'ok': True})
-
-        elif api == 'update/download':
-            self._json(200, download_update())
-
-        elif api == 'update/apply':
-            self._json(200, apply_update())
 
         else:
             self._fail(404, 'unknown api: ' + api)
@@ -949,14 +591,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             path = save_list(name, raw)
             self._json(200, {'ok': True, 'path': path})
-
-        elif api == 'system-config':
-            items = body.get('items')
-            if not isinstance(items, list):
-                self._fail(400, 'missing items')
-                return
-            merged = save_system_config(items)
-            self._json(200, {'ok': True, 'saved': merged})
 
         else:
             self._fail(404, 'unknown api: ' + api)
