@@ -12,3 +12,4 @@ setup.log
 config/system-config.json
 gui-debug.log
 gui-error.log
+config/_migrate_selection.txt

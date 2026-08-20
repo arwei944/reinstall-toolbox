@@ -146,9 +146,21 @@ def build_setup_cmd(opts):
     if opts.get('skipChoco'):    tokens.append('-SkipChoco')
     if opts.get('onlyPackages'): tokens.append('-OnlyPackages')
     if opts.get('onlyConfig'):   tokens.append('-OnlyConfig')
-    if opts.get('listFile'):
+    list_src = opts.get('listFile')
+    if not list_src and opts.get('list'):
+        # 前端勾选结果 -> 写临时迁移清单（不触碰原始清单文件）
+        pkg_lines = []
+        for entry in opts['list']:
+            entry = (entry or '').strip()
+            if entry and not entry.startswith('#'):
+                pkg_lines.append(entry)
+        tmp_path = os.path.join(CONFIG_DIR, '_migrate_selection.txt')
+        with open(tmp_path, 'w', encoding='utf-8-sig', newline='\n') as f:
+            f.write('\n'.join(pkg_lines) + ('\n' if pkg_lines else ''))
+        list_src = tmp_path
+    if list_src:
         # 指定安装来源清单（默认 config/winget-packages.txt）
-        tokens.append('-ListFile {0}'.format(ps_quote(opts['listFile'])))
+        tokens.append('-ListFile {0}'.format(ps_quote(list_src)))
     return build_ps_call('setup.ps1', tokens)
 
 
@@ -476,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(parsed.query)
 
         # 静态资源
-        if method == 'GET' and (path == '/' or path.startswith('/static/') or path == '/index.html'):
+        if method == 'GET' and (path == '/' or path.startswith('/static/') or path == '/index.html' or path == '/CHANGELOG.md'):
             self._serve_static(path)
             return
 
@@ -499,6 +511,15 @@ class Handler(BaseHTTPRequestHandler):
             self._fail(500, 'internal error: ' + str(exc))
 
     def _serve_static(self, path):
+        if path == '/CHANGELOG.md':
+            full = os.path.join(PROJECT_ROOT, 'CHANGELOG.md')
+            if os.path.isfile(full):
+                with open(full, 'rb') as f:
+                    body = f.read()
+                self._send(200, body, 'text/markdown; charset=utf-8', {'Cache-Control': 'no-cache'})
+                return
+            self._fail(404, 'not found')
+            return
         if path == '/' or path == '/index.html':
             rel = 'index.html'
         else:

@@ -5,19 +5,30 @@ rem  Rebuild the desktop GUI as a single-file exe.
 rem  --noconsole: double-click opens an independent app window
 rem  (no command-line window). Requires Python 3.8+ with pip;
 rem  PyInstaller is installed automatically on first run.
+rem  The app embeds WebView2 (Win11 built-in) via pywebview.
 rem ============================================================
 cd /d "%~dp0"
 
-echo [1/3] Installing/upgrading PyInstaller...
+echo [1/4] Installing/upgrading PyInstaller...
 python -m pip install --disable-pip-version-check -q -U pyinstaller
 if errorlevel 1 goto :fail
 
-echo [2/3] Building exe...
+echo [2/4] Installing/upgrading pywebview (WebView2 backend)...
+python -m pip install --disable-pip-version-check -q -U pywebview
+if errorlevel 1 goto :fail
+
+echo [3/4] Building exe...
 python -m PyInstaller --onefile --noconsole --clean --noupx ^
   --name "一键迁移工具" ^
   --distpath dist ^
   --workpath build ^
-  web\gui.py
+  --hidden-import webview.platforms.edgechromium ^
+  --collect-all clr_loader ^
+  web\app.py
+if errorlevel 1 goto :fail
+
+echo [4/4] Copying exe to project root...
+copy /y "dist\一键迁移工具.exe" "一键迁移工具.exe" >nul
 if errorlevel 1 goto :fail
 
 echo [3/3] Copying exe to project root...
