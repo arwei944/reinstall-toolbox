@@ -6,65 +6,49 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:*;">
 <title>一键迁移工具</title>
 <style>
-/* ============ 设计 Token（苹果极简 + Flat Design） ============ */
+/* ================= 设计 Token（苹果极简 + Flat Design） ================= */
 :root{
-  --bg:#F5F5F7;               /* 苹果灰白 */
-  --bg-deep:#EFEFF2;
-  --surface:#FFFFFF;
-  --surface-hover:#FAFAFC;
-  --surface-tint:#E8F1FC;
-  --line:#E3E3E8;
-  --line-strong:#D2D2D8;
-  --text:#1D1D1F;
-  --text-2:#6E6E73;
-  --text-3:#A1A1A6;
-  --accent:#0071E3;           /* 苹果蓝 */
-  --accent-hover:#0077ED;
-  --accent-press:#0068C8;
-  --accent-tint:#E8F1FC;
-  --green:#34C759; --red:#FF3B30; --orange:#FF9500;
-  --purple:#AF52DE; --yellow:#FFCC00; --teal:#30B0C7;
+  --bg:#F5F5F7; --bg-deep:#EFEFF2; --surface:#FFFFFF; --surface-hover:#FAFAFC;
+  --surface-tint:#E8F1FC; --line:#E3E3E8; --line-strong:#D2D2D8;
+  --text:#1D1D1F; --text-2:#6E6E73; --text-3:#A1A1A6;
+  --accent:#0071E3; --accent-hover:#0077ED; --accent-press:#0068C8; --accent-tint:#E8F1FC;
+  --green:#34C759; --red:#FF3B30; --orange:#FF9500; --purple:#AF52DE;
+  --amber:#FF9500; --blue:#0071E3; --yellow:#FFCC00; --teal:#30B0C7;
   --shadow-1:0 1px 2px rgba(0,0,0,.05),0 1px 4px rgba(0,0,0,.04);
-  --shadow-2:0 4px 14px rgba(0,0,0,.08);
-  --shadow-3:0 12px 40px rgba(0,0,0,.14);
+  --shadow-2:0 4px 14px rgba(0,0,0,.08); --shadow-3:0 12px 40px rgba(0,0,0,.14);
   --radius:14px; --radius-sm:9px;
   --font:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
   --mono:"SFMono-Regular",Consolas,"Cascadia Mono",Menlo,monospace;
-  --sidebar-w:228px;
-  --topbar-h:58px;
-  --duration:.18s;
-  --ease:cubic-bezier(.4,0,.2,1);
+  --sidebar-w:228px; --topbar-h:58px; --duration:.18s; --ease:cubic-bezier(.4,0,.2,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
   font-family:var(--font);background:var(--bg);color:var(--text);
-  font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
-  overflow:hidden;
+  font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden;
 }
 button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit}
 input{font-family:inherit}
+/* 焦点可见（WCAG 2.2）——所有可操作控件统一焦点环 */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border-radius:8px;border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.26);border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-track{background:transparent}
 
-/* ============ 应用布局 ============ */
+/* ================= 应用布局 ================= */
 #app{display:flex;height:100vh;width:100vw}
 
 /* --- 侧边栏（毛玻璃） --- */
 .sidebar{
-  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);
-  display:flex;flex-direction:column;
-  background:rgba(250,250,252,.82);
-  backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
-  border-right:1px solid var(--line);
-  padding:18px 12px 14px;
-  user-select:none;
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);display:flex;flex-direction:column;
+  background:rgba(250,250,252,.82);backdrop-filter:blur(22px) saturate(1.8);
+  -webkit-backdrop-filter:blur(22px) saturate(1.8);border-right:1px solid var(--line);
+  padding:18px 12px 14px;user-select:none;
 }
 .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 16px}
 .brand-mark{
-  width:32px;height:32px;border-radius:9px;
+  width:32px;height:32px;border-radius:9px;flex:0 0 auto;
   background:linear-gradient(135deg,#0A84FF,#0071E3 55%,#0062C3);
   display:flex;align-items:center;justify-content:center;color:#fff;
   box-shadow:0 2px 8px rgba(0,113,227,.35),inset 0 0 0 .5px rgba(255,255,255,.25);
@@ -72,15 +56,12 @@ input{font-family:inherit}
 }
 .brand-name{font-weight:700;font-size:14.5px;letter-spacing:-.2px}
 .brand-sub{font-size:11px;color:var(--text-3);font-weight:500;margin-top:-1px}
-
 .nav{flex:1;display:flex;flex-direction:column;gap:2px}
 .nav-label{font-size:11px;font-weight:600;color:var(--text-3);letter-spacing:.6px;padding:10px 10px 6px;text-transform:uppercase}
 .nav-item{
-  display:flex;align-items:center;gap:10px;
-  padding:8px 10px;border-radius:var(--radius-sm);
-  color:var(--text-2);font-weight:500;font-size:13.5px;
-  transition:background var(--duration) var(--ease),color var(--duration) var(--ease);
-  position:relative;
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:8px 10px;border-radius:var(--radius-sm);color:var(--text-2);
+  font-weight:500;font-size:13.5px;transition:background var(--duration) var(--ease),color var(--duration) var(--ease);
 }
 .nav-item svg{flex:0 0 auto;opacity:.8}
 .nav-item:hover{background:rgba(0,0,0,.045);color:var(--text)}
@@ -91,20 +72,15 @@ input{font-family:inherit}
   background:rgba(0,0,0,.05);border-radius:99px;padding:1px 7px;
 }
 .nav-item.active .badge{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-
 .sidebar-footer{padding:8px 10px 2px;display:flex;align-items:center;justify-content:space-between}
 .version-tag{font-size:11.5px;color:var(--text-3);font-weight:600}
-.about-btn{
-  font-size:12px;color:var(--text-3);font-weight:600;
-  padding:4px 9px;border-radius:7px;transition:all var(--duration);
-}
+.about-btn{font-size:12px;color:var(--text-3);font-weight:600;padding:4px 9px;border-radius:7px;transition:all var(--duration)}
 .about-btn:hover{color:var(--accent);background:var(--accent-tint)}
 
 /* --- 主区 --- */
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{
-  height:var(--topbar-h);flex:0 0 var(--topbar-h);
-  display:flex;align-items:center;gap:16px;
+  height:var(--topbar-h);flex:0 0 var(--topbar-h);display:flex;align-items:center;gap:16px;
   padding:0 26px;background:rgba(255,255,255,.72);
   backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
   border-bottom:1px solid var(--line);
@@ -112,9 +88,8 @@ input{font-family:inherit}
 .topbar h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
 .topbar .env-badges{margin-left:auto;display:flex;gap:8px;align-items:center}
 .chip{
-  display:inline-flex;align-items:center;gap:6px;
-  font-size:12px;font-weight:600;color:var(--text-2);
-  background:var(--bg);border:1px solid var(--line);
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
+  color:var(--text-2);background:var(--bg);border:1px solid var(--line);
   padding:3.5px 10px;border-radius:99px;white-space:nowrap;
 }
 .chip .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
@@ -122,40 +97,41 @@ input{font-family:inherit}
 .chip.warn .dot{background:var(--orange);box-shadow:0 0 0 3px rgba(255,149,0,.15)}
 .chip.bad .dot{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.15)}
 .chip.bad{color:var(--text-3)}
-
 .content{flex:1;overflow-y:auto;padding:24px 26px 36px}
 
-/* ============ 视图切换 ============ */
+/* ================= 视图切换 ================= */
 .view{display:none}
 .view.active{display:block;animation:viewIn .24s var(--ease)}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-/* ============ 卡片 ============ */
+/* ================= 迁移向导布局（左主内容 + 右摘要） ================= */
+.migrate-layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:18px;align-items:start}
+.migrate-main{min-width:0}
+.summary-panel{position:sticky;top:24px}
+
+/* ================= 卡片 ================= */
 .card{
-  background:var(--surface);border:1px solid var(--line);
-  border-radius:var(--radius);box-shadow:var(--shadow-1);
-  padding:20px;margin-bottom:18px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow-1);padding:20px;margin-bottom:18px;
   transition:box-shadow var(--duration) var(--ease),border-color var(--duration) var(--ease);
 }
 .card-title{font-size:15px;font-weight:700;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
 .card-sub{font-size:12.5px;color:var(--text-2);margin-top:3px}
 .card-step{display:flex;align-items:flex-start;gap:16px}
 .step-num{
-  flex:0 0 auto;width:26px;height:26px;border-radius:50%;
-  background:var(--accent);color:#fff;font-weight:700;font-size:13px;
-  display:flex;align-items:center;justify-content:center;
+  flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;
+  font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;
   box-shadow:0 2px 6px rgba(0,113,227,.3);
 }
 .step-num.done{background:var(--green);box-shadow:0 2px 6px rgba(52,199,89,.3)}
 .step-num.idle{background:#E4E4EA;color:var(--text-2);box-shadow:none}
 .step-body{flex:1;min-width:0}
 
-/* ============ 按钮 ============ */
+/* ================= 按钮 ================= */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   font-size:13.5px;font-weight:600;border-radius:var(--radius-sm);
-  padding:9px 18px;transition:all .14s var(--ease);
-  user-select:none;white-space:nowrap;
+  padding:9px 18px;transition:all .14s var(--ease);user-select:none;white-space:nowrap;
 }
 .btn:disabled{opacity:.5;cursor:default;pointer-events:none}
 .btn-primary{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(0,113,227,.28)}
@@ -169,55 +145,61 @@ input{font-family:inherit}
 .btn-lg{padding:12px 24px;font-size:14.5px;border-radius:11px}
 .btn-sm{padding:6px 12px;font-size:12.5px}
 
-/* ============ 输入 ============ */
+/* ================= 输入 ================= */
 .search-box{position:relative;flex:1;max-width:340px}
 .search-box svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-3);pointer-events:none}
 .search-box input{
-  width:100%;padding:8px 12px 8px 34px;font-size:13px;
-  background:var(--bg);border:1px solid var(--line-strong);
-  border-radius:var(--radius-sm);outline:none;
+  width:100%;padding:8px 12px 8px 34px;font-size:13px;color:var(--text);
+  background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--radius-sm);outline:none;
   transition:border-color .15s,box-shadow .15s;
 }
 .search-box input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,113,227,.14);background:var(--surface)}
 .search-box .kbd-hint{
-  position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  font-size:10.5px;color:var(--text-3);font-family:var(--mono);
-  background:rgba(0,0,0,.04);border:1px solid var(--line);border-radius:5px;padding:1px 5px;
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10.5px;color:var(--text-3);
+  font-family:var(--mono);background:rgba(0,0,0,.04);border:1px solid var(--line);border-radius:5px;padding:1px 5px;
 }
 
-/* ============ 开关 ============ */
+/* ================= 开关 ================= */
 .switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
 .switch input{display:none}
 .switch .track{
-  width:40px;height:24px;border-radius:99px;background:#D8D8DE;
-  transition:background .2s var(--ease);position:relative;flex:0 0 auto;
+  width:40px;height:24px;border-radius:99px;background:#D8D8DE;transition:background .2s var(--ease);
+  position:relative;flex:0 0 auto;
 }
 .switch .track::after{
-  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
-  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s var(--ease);
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s var(--ease);
 }
 .switch input:checked + .track{background:var(--green)}
 .switch input:checked + .track::after{transform:translateX(16px)}
 .switch-label{font-size:13px;font-weight:600;color:var(--text-2)}
 .switch-label small{display:block;font-weight:500;color:var(--text-3);font-size:11px}
 
-/* ============ 软件卡片网格 ============ */
+/* ================= 工具栏 / 统计 ================= */
 .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .counter{font-size:12.5px;color:var(--text-2);font-weight:600}
 .counter b{color:var(--accent);font-weight:700}
-.grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));
-  gap:12px;
+
+/* ================= 软件卡片网格（分组） ================= */
+.group{margin-bottom:20px}
+.group-head{
+  display:flex;align-items:center;gap:8px;margin:0 0 10px;
+  font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--text-2);text-transform:uppercase;
 }
+.group-head .gcount{
+  font-size:11px;font-weight:600;color:var(--text-3);background:rgba(0,0,0,.05);
+  border-radius:99px;padding:1px 8px;
+}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .soft-card{
-  background:var(--surface);border:1.5px solid var(--line);
-  border-radius:var(--radius);padding:14px;cursor:pointer;
-  display:flex;flex-direction:column;gap:10px;position:relative;
+  display:flex;flex-direction:column;gap:10px;position:relative;text-align:left;width:100%;
+  background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:14px;
   transition:transform .15s var(--ease),box-shadow .15s var(--ease),border-color .15s;
   box-shadow:var(--shadow-1);
 }
 .soft-card:hover{transform:translateY(-1.5px);box-shadow:var(--shadow-2);border-color:var(--line-strong)}
 .soft-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow-2)}
+.soft-card:focus-visible{outline-offset:1px}
 .soft-card .check-dot{
   position:absolute;top:10px;right:10px;width:21px;height:21px;border-radius:50%;
   border:1.5px solid var(--line-strong);background:var(--surface);
@@ -228,28 +210,24 @@ input{font-family:inherit}
 .soft-card.selected .check-dot svg{opacity:1;transform:scale(1)}
 .soft-card .icon-tile{
   width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-  font-weight:800;font-size:17px;letter-spacing:-.5px;color:var(--tile-fg);
-  background:var(--tile-bg);
+  font-weight:800;font-size:17px;letter-spacing:-.5px;color:var(--tile-fg);background:var(--tile-bg);
 }
 .soft-card .sname{font-size:14px;font-weight:650;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .soft-card .sid{font-size:11px;color:var(--text-3);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .soft-card .sver{font-size:11px;color:var(--text-3);font-weight:500}
 
-/* ============ 空状态 / 骨架 ============ */
-.empty{
-  text-align:center;padding:44px 20px;color:var(--text-2);
-}
-.empty .big{font-size:42px;margin-bottom:10px;opacity:.7}
+/* ================= 空状态 / 骨架 ================= */
+.empty{text-align:center;padding:40px 20px;color:var(--text-2)}
+.empty .big{font-size:40px;margin-bottom:10px;opacity:.7}
 .empty h3{font-size:15px;color:var(--text);margin-bottom:4px}
-.empty p{font-size:12.5px;color:var(--text-3)}
-.skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:12px}
-.sk{height:118px;border-radius:var(--radius);background:linear-gradient(100deg,#ECECEF 40%,#F5F5F7 50%,#ECECEF 60%);
-    background-size:200% 100%;animation:shimmer 1.2s infinite linear}
+.empty p{font-size:12.5px;color:var(--text-3);margin-bottom:14px}
+.skeleton{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.sk{height:118px;border-radius:var(--radius);background:linear-gradient(100deg,#ECECEF 40%,#F5F5F7 50%,#ECECEF 60%);background-size:200% 100%;animation:shimmer 1.2s infinite linear}
 @keyframes shimmer{to{background-position:-200% 0}}
 
-/* ============ 步骤条 ============ */
+/* ================= 步骤条（4 阶段） ================= */
 .stepper{display:flex;align-items:center;margin:2px 0 20px}
-.step-node{display:flex;align-items:center;gap:9px;cursor:default}
+.step-node{display:flex;align-items:center;gap:9px}
 .step-circle{
   width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-weight:700;font-size:12.5px;border:2px solid var(--line-strong);color:var(--text-3);
@@ -258,21 +236,65 @@ input{font-family:inherit}
 .step-node.on .step-circle{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px rgba(0,113,227,.12)}
 .step-node.done .step-circle{border-color:var(--green);background:var(--green);color:#fff}
 .step-node.done .step-circle svg{width:12px;height:12px}
-.step-label{font-size:13px;font-weight:600;color:var(--text-3)}
+.step-label{font-size:13px;font-weight:600;color:var(--text-3);white-space:nowrap}
 .step-node.on .step-label{color:var(--text)}
 .step-node.done .step-label{color:var(--green)}
-.step-line{flex:1;height:2px;background:var(--line);margin:0 14px;border-radius:2px;position:relative;overflow:hidden}
+.step-line{flex:1;height:2px;background:var(--line);margin:0 14px;border-radius:2px;position:relative;overflow:hidden;min-width:20px}
 .step-line.filled{background:var(--green)}
 
-/* ============ 日志面板 ============ */
-.log-panel{
-  background:#1D1D1F;border-radius:var(--radius);overflow:hidden;
-  border:1px solid #2A2A2D;margin-top:2px;
+/* ================= 迁移摘要面板 ================= */
+.summary-panel .card{padding:16px 18px}
+.sum-head{font-size:13px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.sum-metric{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
+.sum-metric .num{font-size:26px;font-weight:800;letter-spacing:-1px;color:var(--text)}
+.sum-metric .lbl{font-size:12px;color:var(--text-3);font-weight:600}
+.sum-detail{font-size:12px;color:var(--text-2);margin-bottom:14px}
+.sum-bars{display:flex;flex-direction:column;gap:7px}
+.sum-bar-row{display:flex;align-items:center;gap:8px}
+.sum-bar-row .cat{width:52px;font-size:11.5px;font-weight:600;color:var(--text-2);text-transform:capitalize;flex:0 0 auto}
+.sum-bar{flex:1;height:6px;border-radius:99px;background:var(--bg-deep);overflow:hidden}
+.sum-bar .fill{height:100%;border-radius:99px;background:var(--bar-color,#0071E3);transition:width .3s var(--ease);width:0}
+.sum-bar-row .cnt{width:34px;text-align:right;font-size:11px;color:var(--text-3);font-weight:600;flex:0 0 auto}
+.sum-hint{margin-top:14px;font-size:11.5px;color:var(--text-3);line-height:1.6}
+
+/* ================= 安装队列（逐包状态） ================= */
+.queue{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.q-item{
+  display:flex;align-items:center;gap:12px;padding:9px 14px;
+  border:1px solid var(--line);border-radius:11px;background:var(--surface);
+  transition:border-color .2s var(--ease),background .2s var(--ease);
 }
-.log-head{
-  display:flex;align-items:center;gap:8px;padding:10px 16px;
-  background:#262629;border-bottom:1px solid #333;
+.q-item.running{border-color:var(--blue);background:var(--surface-tint)}
+.q-item.ok{border-color:rgba(52,199,89,.45)}
+.q-item.failed{border-color:rgba(255,59,48,.5);background:#FFF5F4}
+.q-item .q-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.q-item.queued .q-dot{background:var(--amber)}
+.q-item.running .q-dot{background:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.16)}
+.q-item.ok .q-dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.14)}
+.q-item.failed .q-dot{background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.14)}
+.q-item .q-name{font-size:13px;font-weight:650;letter-spacing:-.2px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-item .q-id{font-size:11px;color:var(--text-3);font-family:var(--mono);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-item .q-status{font-size:11.5px;font-weight:700;flex:0 0 auto}
+.q-item.queued .q-status{color:var(--amber)}
+.q-item.running .q-status{color:var(--blue)}
+.q-item.ok .q-status{color:var(--green)}
+.q-item.failed .q-status{color:var(--red)}
+.q-item .q-retry{
+  font-size:11.5px;font-weight:700;color:var(--accent);padding:3px 10px;border-radius:7px;
+  border:1px solid var(--line-strong);background:var(--surface);flex:0 0 auto;
 }
+.q-item .q-retry:hover{background:var(--accent-tint);border-color:var(--accent)}
+.q-summary{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;
+  padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--text-2);font-weight:600;
+}
+.q-summary .pill{display:inline-flex;align-items:center;gap:5px}
+.q-summary .pill.ok{color:var(--green)} .q-summary .pill.failed{color:var(--red)}
+.q-summary .pill.running{color:var(--blue)} .q-summary .pill.queued{color:var(--amber)}
+
+/* ================= 日志面板 ================= */
+.log-panel{background:#1D1D1F;border-radius:var(--radius);overflow:hidden;border:1px solid #2A2A2D;margin-top:2px}
+.log-head{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#262629;border-bottom:1px solid #333}
 .log-head .dots{display:flex;gap:6px}
 .log-head .dots i{width:11px;height:11px;border-radius:50%}
 .log-head .dots i:nth-child(1){background:#FF5F57}
@@ -281,11 +303,7 @@ input{font-family:inherit}
 .log-head span{color:#98989D;font-size:12px;font-weight:600;margin-left:8px}
 .log-head .clear-log{margin-left:auto;color:#98989D;font-size:11.5px;padding:2px 8px;border-radius:6px}
 .log-head .clear-log:hover{background:rgba(255,255,255,.08);color:#fff}
-.log-body{
-  height:218px;overflow-y:auto;padding:12px 16px;
-  font-family:var(--mono);font-size:12px;line-height:1.7;
-  color:#D7D7DC;
-}
+.log-body{height:218px;overflow-y:auto;padding:12px 16px;font-family:var(--mono);font-size:12px;line-height:1.7;color:#D7D7DC}
 .log-body .ln{white-space:pre-wrap;word-break:break-all}
 .log-body .ln.ok{color:#7ED9A0}
 .log-body .ln.warn{color:#FFB25C}
@@ -296,30 +314,25 @@ input{font-family:inherit}
 .log-running::after{content:"";display:inline-block;width:7px;height:13px;background:#4CD964;vertical-align:-2px;margin-left:3px;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 
-/* ============ 操作条 ============ */
+/* ================= 操作条 ================= */
 .action-bar{
   display:flex;align-items:center;gap:16px;flex-wrap:wrap;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow-1);padding:16px 20px;margin-top:4px;
 }
 .action-bar .grow{flex:1}
-.progress-track{
-  flex:1;min-width:160px;height:6px;border-radius:99px;background:var(--bg-deep);overflow:hidden;
-}
-.progress-fill{
-  height:100%;width:0;border-radius:99px;
-  background:linear-gradient(90deg,#0071E3,#0A84FF);transition:width .3s var(--ease);
-}
+.progress-track{flex:1;min-width:160px;height:6px;border-radius:99px;background:var(--bg-deep);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#0071E3,#0A84FF);transition:width .3s var(--ease)}
 .progress-fill.done{background:linear-gradient(90deg,#34C759,#30D158)}
+.progress-fill.err{background:linear-gradient(90deg,#FF3B30,#FF6961)}
 .run-meta{font-size:12px;color:var(--text-2);font-weight:600}
 
-/* ============ Toast ============ */
+/* ================= Toast ================= */
 #toasts{position:fixed;top:16px;right:16px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{
-  background:rgba(29,29,31,.92);color:#fff;border-radius:11px;
-  padding:11px 16px;font-size:13px;font-weight:600;min-width:220px;max-width:360px;
-  box-shadow:var(--shadow-3);display:flex;align-items:center;gap:10px;
-  animation:toastIn .28s var(--ease);backdrop-filter:blur(10px);
+  background:rgba(29,29,31,.92);color:#fff;border-radius:11px;padding:11px 16px;
+  font-size:13px;font-weight:600;min-width:220px;max-width:360px;box-shadow:var(--shadow-3);
+  display:flex;align-items:center;gap:10px;animation:toastIn .28s var(--ease);backdrop-filter:blur(10px);
 }
 .toast.out{animation:toastOut .25s var(--ease) forwards}
 .toast svg{flex:0 0 auto}
@@ -327,49 +340,45 @@ input{font-family:inherit}
 @keyframes toastIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
 @keyframes toastOut{to{opacity:0;transform:translateX(24px)}}
 
-/* ============ Modal ============ */
+/* ================= Modal ================= */
 .modal-mask{
   position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;
-  background:rgba(0,0,0,.32);backdrop-filter:blur(6px);opacity:0;pointer-events:none;
-  transition:opacity .2s var(--ease);
+  background:rgba(0,0,0,.32);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease);
 }
 .modal-mask.open{opacity:1;pointer-events:auto}
 .modal{
-  background:var(--surface);border-radius:18px;box-shadow:var(--shadow-3);
-  width:440px;max-width:92vw;max-height:82vh;overflow:auto;
-  padding:26px;transform:scale(.94) translateY(8px);transition:transform .22s var(--ease);
+  background:var(--surface);border-radius:18px;box-shadow:var(--shadow-3);width:460px;max-width:92vw;max-height:84vh;
+  overflow:auto;padding:26px;transform:scale(.94) translateY(8px);transition:transform .22s var(--ease);
 }
 .modal-mask.open .modal{transform:none}
-.modal h2{font-size:17px;font-weight:700;margin-bottom:14px;letter-spacing:-.3px}
+.modal h2{font-size:17px;font-weight:700;margin-bottom:6px;letter-spacing:-.3px}
+.modal .modal-sub{font-size:12.5px;color:var(--text-2);margin-bottom:14px}
 .modal .about-row{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line)}
 .modal .about-row span{color:var(--text-2)}
 .modal .about-row b{font-weight:650}
-.modal .changelog{
-  margin-top:14px;background:var(--bg);border:1px solid var(--line);
-  border-radius:11px;padding:12px 14px;font-size:12.5px;color:var(--text-2);
-  max-height:220px;overflow-y:auto;white-space:pre-wrap;line-height:1.7;
-}
+.modal .changelog{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:12.5px;color:var(--text-2);max-height:220px;overflow-y:auto;white-space:pre-wrap;line-height:1.7}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.confirm-list{margin:10px 0 14px;border:1px solid var(--line);border-radius:11px;max-height:210px;overflow-y:auto;background:var(--bg)}
+.confirm-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
+.confirm-item:last-child{border-bottom:none}
+.confirm-item .icon-tile{width:26px;height:26px;border-radius:7px;font-size:11px;flex:0 0 auto}
+.confirm-item .cname{font-weight:650;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.confirm-item .cid{font-size:11px;color:var(--text-3);font-family:var(--mono);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.confirm-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.confirm-stats .stat-pill{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--text-2);display:inline-flex;align-items:center;gap:6px}
+.confirm-stats .stat-pill b{color:var(--accent)}
 
-/* ============ 视图页内部 ============ */
+/* ================= 清单视图统计 ================= */
 .list-stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.stat-pill{
-  background:var(--surface);border:1px solid var(--line);border-radius:99px;
-  padding:6px 14px;font-size:12.5px;font-weight:600;color:var(--text-2);
-  display:flex;align-items:center;gap:7px;
-}
+.stat-pill{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:7px;text-transform:capitalize}
 .stat-pill b{color:var(--accent);font-size:14px}
-.log-view-body{
-  background:#1D1D1F;border-radius:var(--radius);padding:16px;height:calc(100vh - 180px);
-  overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.7;color:#D7D7DC;
-}
+.log-view-body{background:#1D1D1F;border-radius:var(--radius);padding:16px;height:calc(100vh - 180px);overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.7;color:#D7D7DC}
 
-/* ============ 深色模式 ============ */
+/* ================= 深色模式 ================= */
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#1C1C1E;--bg-deep:#232326;--surface:#2C2C2E;--surface-hover:#333336;
-    --line:#3A3A3C;--line-strong:#4A4A4D;
-    --text:#F2F2F7;--text-2:#AEAEB2;--text-3:#8E8E93;
+    --line:#3A3A3C;--line-strong:#4A4A4D;--text:#F2F2F7;--text-2:#AEAEB2;--text-3:#8E8E93;
     --accent-tint:rgba(10,132,255,.16);
     --shadow-1:0 1px 2px rgba(0,0,0,.3);--shadow-2:0 4px 14px rgba(0,0,0,.4);--shadow-3:0 12px 40px rgba(0,0,0,.55);
   }
@@ -382,9 +391,12 @@ input{font-family:inherit}
   .step-num.idle{background:#3A3A3C;color:var(--text-2)}
   .soft-card .check-dot{border-color:var(--line-strong)}
   .switch .track{background:#48484A}
-  .switch-label small{color:var(--text-3)}
   ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border:2px solid transparent;background-clip:content-box}
   .empty .big{opacity:.5}
+  .q-item.failed{background:rgba(255,59,48,.1)}
+  .group-head .gcount{background:rgba(255,255,255,.08)}
+  .confirm-list{background:var(--bg)}
+  .sum-bar{background:rgba(255,255,255,.06)}
 }
 </style>
 </head>
@@ -402,7 +414,7 @@ input{font-family:inherit}
     </div>
     <nav class="nav">
       <div class="nav-label">工作区</div>
-      <button class="nav-item active" data-view="migrate" title="迁移软件 (Ctrl+1)">
+      <button class="nav-item active" data-view="migrate" title="迁移软件 (Ctrl+1)" aria-current="page">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
         迁移软件
       </button>
@@ -430,9 +442,9 @@ input{font-family:inherit}
     </header>
 
     <div class="content">
-      <!-- ===== 视图 1：迁移 ===== -->
+      <!-- ===== 视图 1：迁移（四阶段向导 + 右侧摘要） ===== -->
       <section class="view active" id="view-migrate">
-        <div class="stepper" id="stepper">
+        <div class="stepper" id="stepper" aria-label="迁移进度">
           <div class="step-node on" data-step="1">
             <div class="step-circle" id="sc1">1</div>
             <div class="step-label">导出已装软件</div>
@@ -445,84 +457,109 @@ input{font-family:inherit}
           <div class="step-line" id="sl2"></div>
           <div class="step-node" data-step="3">
             <div class="step-circle" id="sc3">3</div>
+            <div class="step-label">确认范围</div>
+          </div>
+          <div class="step-line" id="sl3"></div>
+          <div class="step-node" data-step="4">
+            <div class="step-circle" id="sc4">4</div>
             <div class="step-label">下载安装</div>
           </div>
         </div>
 
-        <!-- Step 1：导出 -->
-        <div class="card card-step" id="card-export">
-          <div class="step-num" id="sn1">1</div>
-          <div class="step-body">
-            <div class="card-title">导出本机已装软件</div>
-            <div class="card-sub" id="export-sub">扫描这台电脑上已安装的软件，生成迁移清单，供重装后一键装回。</div>
-            <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <button class="btn btn-primary btn-lg" id="btn-export">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-                导出本机已装软件
-              </button>
-              <div class="run-meta" id="export-meta"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Step 2：选择软件 -->
-        <div class="card card-step" id="card-select">
-          <div class="step-num" id="sn2">2</div>
-          <div class="step-body">
-            <div class="card-title">选择要迁移的软件</div>
-            <div class="card-sub" id="select-sub">勾选需要装回新电脑的软件，安装时只装选中的项目。</div>
-            <div class="toolbar" style="margin-top:14px">
-              <div class="search-box">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-                <input id="search-input" type="text" placeholder="搜索软件名称或包 ID…" autocomplete="off">
-                <span class="kbd-hint">Ctrl+F</span>
+        <div class="migrate-layout">
+          <div class="migrate-main">
+            <!-- Step 1：导出 -->
+            <div class="card card-step" id="card-export">
+              <div class="step-num" id="sn1">1</div>
+              <div class="step-body">
+                <div class="card-title">导出本机已装软件</div>
+                <div class="card-sub" id="export-sub">扫描这台电脑上已安装的软件，生成迁移清单，供重装后一键装回。</div>
+                <div style="margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-lg" id="btn-export">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+                    导出本机已装软件
+                  </button>
+                  <div class="run-meta" id="export-meta"></div>
+                </div>
               </div>
-              <button class="btn btn-ghost btn-sm" id="btn-select-all">全选</button>
-              <button class="btn btn-ghost btn-sm" id="btn-select-none">清空</button>
-              <span class="counter" id="counter"></span>
             </div>
-            <div id="grid-wrap"></div>
-          </div>
-        </div>
 
-        <!-- Step 3：安装 -->
-        <div class="card card-step" id="card-install">
-          <div class="step-num" id="sn3">3</div>
-          <div class="step-body">
-            <div class="card-title">从网络下载安装</div>
-            <div class="card-sub" id="install-sub">从 winget 官方源自动下载选中的软件并静默安装，实时显示进度。</div>
-          </div>
-        </div>
+            <!-- Step 2：选择软件 -->
+            <div class="card card-step" id="card-select">
+              <div class="step-num" id="sn2">2</div>
+              <div class="step-body">
+                <div class="card-title">选择要迁移的软件</div>
+                <div class="card-sub">勾选需要装回新电脑的软件（按住 Shift 可范围多选），选择会自动保存，安装时只装选中的项目。</div>
+                <div class="toolbar" style="margin-top:14px">
+                  <div class="search-box">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                    <input id="search-input" type="text" placeholder="搜索软件名称或包 ID…" autocomplete="off" aria-label="搜索软件">
+                    <span class="kbd-hint">Ctrl+F</span>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" id="btn-select-all">全选</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-select-none">清空</button>
+                  <span class="counter" id="counter"></span>
+                </div>
+                <div id="grid-wrap"></div>
+              </div>
+            </div>
 
-        <!-- 操作条 -->
-        <div class="action-bar">
-          <label class="switch">
-            <input type="checkbox" id="dry-run">
-            <span class="track"></span>
-            <span class="switch-label">演练模式<small>只预览，不真正安装</small></span>
-          </label>
-          <div class="grow"></div>
-          <span class="run-meta" id="run-status"></span>
-          <button class="btn btn-secondary" id="btn-refresh">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
-            刷新
-          </button>
-          <button class="btn btn-primary btn-lg" id="btn-install">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
-            <span id="install-label">从网络下载安装</span>
-          </button>
-        </div>
+            <!-- Step 4：安装队列 -->
+            <div class="card" id="card-install" style="display:none">
+              <div class="card-title" style="gap:10px">
+                <span class="step-num" id="sn4" style="width:24px;height:24px;font-size:12px">4</span>
+                安装队列
+              </div>
+              <div class="card-sub">每个软件独立安装，可单独重试失败的项。</div>
+              <div class="queue" id="queue"></div>
+              <div class="q-summary" id="queue-summary"></div>
+            </div>
 
-        <!-- 日志 -->
-        <div class="log-panel" id="log-panel">
-          <div class="log-head">
-            <div class="dots"><i></i><i></i><i></i></div>
-            <span id="log-title">运行日志</span>
-            <button class="clear-log" id="btn-clear-log">清空</button>
+            <!-- 操作条 -->
+            <div class="action-bar">
+              <label class="switch">
+                <input type="checkbox" id="dry-run">
+                <span class="track"></span>
+                <span class="switch-label">演练模式<small>只预览，不真正安装</small></span>
+              </label>
+              <div class="grow"></div>
+              <span class="run-meta" id="run-status"></span>
+              <button class="btn btn-secondary" id="btn-refresh">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+                刷新
+              </button>
+              <button class="btn btn-primary btn-lg" id="btn-install">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+                <span id="install-label">从网络下载安装</span>
+              </button>
+            </div>
+
+            <!-- 日志 -->
+            <div class="log-panel" id="log-panel">
+              <div class="log-head">
+                <div class="dots"><i></i><i></i><i></i></div>
+                <span id="log-title">运行日志</span>
+                <button class="clear-log" id="btn-clear-log">清空</button>
+              </div>
+              <div class="log-body" id="log-body">
+                <div class="log-empty">尚无运行记录 —— 点击「从网络下载安装」开始。</div>
+              </div>
+            </div>
           </div>
-          <div class="log-body" id="log-body">
-            <div class="log-empty">尚无运行记录 —— 点击「从网络下载安装」开始。</div>
-          </div>
+
+          <!-- 右侧迁移摘要 -->
+          <aside class="summary-panel">
+            <div class="card">
+              <div class="sum-head">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+                迁移摘要
+              </div>
+              <div class="sum-metric"><span class="num" id="sum-num">0</span><span class="lbl">/ <span id="sum-total">0</span> 个软件</span></div>
+              <div class="sum-detail" id="sum-detail">尚未选择任何软件</div>
+              <div class="sum-bars" id="sum-bars"></div>
+              <div class="sum-hint" id="sum-hint">勾选卡片即可加入迁移范围，选择会自动保存。</div>
+            </div>
+          </aside>
         </div>
       </section>
 
@@ -535,7 +572,7 @@ input{font-family:inherit}
           <div class="toolbar">
             <div class="search-box">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-              <input id="list-search" type="text" placeholder="筛选…" autocomplete="off">
+              <input id="list-search" type="text" placeholder="筛选…" autocomplete="off" aria-label="筛选清单">
             </div>
             <span class="counter" id="list-counter"></span>
           </div>
@@ -552,12 +589,34 @@ input{font-family:inherit}
 </div>
 
 <!-- Toast -->
-<div id="toasts"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<!-- 确认安装 -->
+<div class="modal-mask" id="confirm-mask" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal">
+    <h2 id="confirm-title">确认迁移范围</h2>
+    <div class="modal-sub">即将从 winget 官方源自动下载以下 <b id="confirm-count">0</b> 个软件并安装。</div>
+    <div class="confirm-stats" id="confirm-stats"></div>
+    <div class="confirm-list" id="confirm-list"></div>
+    <label class="switch" style="margin-top:2px">
+      <input type="checkbox" id="confirm-dry">
+      <span class="track"></span>
+      <span class="switch-label">演练模式<small>只预览安装命令，不真正下载安装</small></span>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="confirm-cancel">取消</button>
+      <button class="btn btn-primary" id="confirm-ok">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+        确认并开始安装
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- 关于 -->
-<div class="modal-mask" id="about-mask">
+<div class="modal-mask" id="about-mask" role="dialog" aria-modal="true" aria-labelledby="about-title">
   <div class="modal">
-    <h2>关于一键迁移工具</h2>
+    <h2 id="about-title">关于一键迁移工具</h2>
     <div class="about-row"><span>版本</span><b id="about-version">—</b></div>
     <div class="about-row"><span>上版本</span><b id="about-prev">—</b></div>
     <div class="about-row"><span>发布日期</span><b id="about-date">—</b></div>
@@ -573,10 +632,11 @@ input{font-family:inherit}
 <script>
 /* ==================== 常量与工具 ==================== */
 const API = '/api';
-const $ = (s, el=document) => el.querySelector(s);
+const $  = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => Array.from(el.querySelectorAll(s));
+const LS_KEY = 'migrate:sel:v1';
 
-const SUFFIXES = ['universal','lts','cn','desktop','runtime','launcher','cli','ocr','posix','ucrt','arm64','x64','x86','win32','store','msix','preview','beta'];
+const SUFFIXES = ['universal','lts','cn','desktop','runtime','launcher','cli','ocr','posix','ucrt','arm64','x64','x86','win32','store','msix','preview','beta','foundation'];
 function displayName(pkgId){
   const segs = (pkgId||'').split('.').filter(Boolean);
   while(segs.length>1){
@@ -600,9 +660,10 @@ function iconName(id){
   return 'tool';
 }
 const TILE = {
-  browser:['#0071E3','#E8F1FC'],chat:['#34C759','#EAF8EF'],edit:['#AF52DE','#F5EBFA'],
-  term:['#FF9500','#FFF4E5'],doc:['#FF3B30','#FFECEB'],tool:['#6E6E73','#F0F0F3'],
+  browser:['#0071E3','#E8F1FC'], chat:['#34C759','#EAF8EF'], edit:['#AF52DE','#F5EBFA'],
+  term:['#FF9500','#FFF4E5'], doc:['#FF3B30','#FFECEB'], tool:['#6E6E73','#F0F0F3'],
 };
+const CAT_CN = {browser:'浏览器',chat:'通讯',edit:'文档',term:'开发',doc:'办公',tool:'工具'};
 function initials(name){
   const s=(name||'?').replace(/\s+/g,'');
   return (s.slice(0,2)||'?').toUpperCase();
@@ -628,19 +689,19 @@ async function api(method, path, body){
 /* ==================== 全局状态 ==================== */
 const S = {
   view:'migrate',
-  items:[],           // 迁移清单 items
-  selected:new Set(), // 已选 id 集合
-  search:'',
+  items:[], selected:new Set(), search:'',
   exporting:false, installing:false,
-  env:null, version:null,
+  env:null, version:null, lastAnchor:null, visOrder:[],
 };
+const Q = {items:[], cancel:false};   // 安装队列
 
 /* ==================== Toast ==================== */
 function toast(msg,type='info'){
   const icons={ok:'<path d="M20 6L9 17l-5-5"/>',err:'<path d="M18 6L6 18M6 6l12 12"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 12v4"/>'};
   const el=document.createElement('div');
   el.className='toast '+type;
-  el.innerHTML=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[type]||icons.info}</svg><span>${msg}</span>`;
+  el.innerHTML=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${icons[type]||icons.info}</svg><span></span>`;
+  el.querySelector('span').textContent=msg;
   $('#toasts').appendChild(el);
   setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),260)},3200);
 }
@@ -671,15 +732,21 @@ async function loadVersion(){
   try{const v=await api('GET','/version');S.version=v}catch(e){}
 }
 
-/* ==================== 清单 / 卡片 ==================== */
+/* ==================== 清单 / 卡片（分组网格） ==================== */
+function saveSelection(){
+  try{localStorage.setItem(LS_KEY, JSON.stringify([...S.selected]))}catch(e){}
+}
+function loadSelection(){
+  try{return new Set(JSON.parse(localStorage.getItem(LS_KEY)||'[]'))}catch(e){return new Set()}
+}
 async function loadPackages(){
   const data=await api('GET','/packages?list=exported');
   S.items=(data.items||[]).filter(i=>i.type==='pkg').map(i=>({
     id:i.id, version:i.version||'', name:displayName(i.id), cat:iconName(i.id),
   }));
-  // 保留已被勾选、仍存在的项
+  // 持久化勾选：仅保留仍存在的项
   const keep=new Set(S.items.map(i=>i.id));
-  S.selected=new Set([...S.selected].filter(id=>keep.has(id)));
+  S.selected=new Set([...loadSelection()].filter(id=>keep.has(id)));
   renderAll();
 }
 function filteredItems(){
@@ -687,36 +754,79 @@ function filteredItems(){
   if(!q)return S.items;
   return S.items.filter(i=>i.name.toLowerCase().includes(q)||i.id.toLowerCase().includes(q));
 }
+function groupedItems(list){
+  const groups={};
+  list.forEach(i=>{ (groups[i.cat]=groups[i.cat]||[]).push(i); });
+  return groups;
+}
 function renderCards(){
   const wrap=$('#grid-wrap');
   const list=filteredItems();
+  const searching=!!S.search.trim();
   $('#counter').innerHTML=`已选 <b>${S.selected.size}</b> / ${S.items.length} 个`;
   if(S.items.length===0){
-    wrap.innerHTML=`<div class="empty"><div class="big">📦</div><h3>尚未导出软件</h3><p>先在上方点击「导出本机已装软件」，扫描完成后这里会列出全部可迁移软件。</p></div>`;
-    updateStepper(1);return;
+    wrap.innerHTML=`<div class="empty"><div class="big">📦</div><h3>尚未导出软件</h3><p>扫描这台电脑上已安装的软件，生成迁移清单。</p><button class="btn btn-primary" onclick="startExport()">导出本机已装软件</button></div>`;
+    updateStepper(1);renderSummary();return;
   }
   if(list.length===0){
-    wrap.innerHTML=`<div class="empty"><div class="big">🔍</div><h3>没有匹配的软件</h3><p>换个关键词试试。</p></div>`;
-    return;
+    wrap.innerHTML=`<div class="empty"><div class="big">🔍</div><h3>没有匹配的软件</h3><p>换个关键词试试。</p><button class="btn btn-ghost btn-sm" onclick="S.search='';$('#search-input').value='';renderCards()">清除搜索</button></div>`;
+    renderSummary();return;
   }
-  wrap.innerHTML=list.map(i=>{
-    const sel=S.selected.has(i.id);
-    const [fg,bg]=TILE[i.cat]||TILE.tool;
-    return `<div class="soft-card ${sel?'selected':''}" data-id="${i.id}">
-      <span class="check-dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
-      <div class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</div>
-      <div><div class="sname" title="${i.name}">${i.name}</div><div class="sid" title="${i.id}">${i.id}</div></div>
-      ${i.version?`<div class="sver">v${i.version}</div>`:''}
-    </div>`;
-  }).join('');
-  $$('.soft-card',wrap).forEach(el=>{
-    el.addEventListener('click',()=>{
-      const id=el.dataset.id;
-      if(S.selected.has(id))S.selected.delete(id);else S.selected.add(id);
-      el.classList.toggle('selected',S.selected.has(id));
-      $('#counter').innerHTML=`已选 <b>${S.selected.size}</b> / ${S.items.length} 个`;
+  const groups=groupedItems(list);
+  S.visOrder=[]; let vis=0;
+  let html='';
+  Object.entries(groups).forEach(([cat,items])=>{
+    html+=`<div class="group"><div class="group-head">${CAT_CN[cat]||cat}<span class="gcount">${items.length}</span></div><div class="grid">`;
+    items.forEach(i=>{
+      S.visOrder.push(i.id);
+      const vi=vis++;
+      const sel=S.selected.has(i.id);
+      const [fg,bg]=TILE[i.cat]||TILE.tool;
+      html+=`<button type="button" class="soft-card ${sel?'selected':''}" data-id="${i.id}" data-vis="${vi}" aria-pressed="${sel}" role="checkbox" aria-checked="${sel}" title="${i.id}${i.version?' @'+i.version:''}">
+        <span class="check-dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+        <span class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</span>
+        <span><span class="sname" style="display:block">${escapeHtml(i.name)}</span><span class="sid" style="display:block">${escapeHtml(i.id)}</span></span>
+        ${i.version?`<span class="sver">v${i.version}</span>`:''}
+      </button>`;
     });
+    html+='</div></div>';
   });
+  wrap.innerHTML=html;
+  // 事件：单击 / Shift 范围（就地更新，不重建网格，保持焦点与 aria 同步）
+  $$('.soft-card',wrap).forEach(el=>{
+    el.addEventListener('click',ev=>toggleItem(el,el.dataset.id,ev.shiftKey));
+  });
+  renderSummary();
+}
+function updateCounters(){
+  $('#counter').innerHTML=`已选 <b>${S.selected.size}</b> / ${S.items.length} 个`;
+  renderSummary();
+}
+function toggleItem(el,id,shift){
+  const visIdx=parseInt(el.dataset.vis,10);
+  if(shift&&S.lastAnchor!==null){
+    const [a,b]=[Math.min(S.lastAnchor,visIdx),Math.max(S.lastAnchor,visIdx)];
+    const range=S.visOrder.slice(a,b+1);
+    const target=!S.selected.has(id);
+    range.forEach(iid=>target?S.selected.add(iid):S.selected.delete(iid));
+    const ids=new Set(range);
+    $$('#grid-wrap .soft-card').forEach(c=>{
+      if(ids.has(c.dataset.id)){
+        c.classList.toggle('selected',target);
+        c.setAttribute('aria-pressed',String(target));
+        c.setAttribute('aria-checked',String(target));
+      }
+    });
+  }else{
+    S.lastAnchor=visIdx;
+    const sel=!S.selected.has(id);
+    if(sel)S.selected.add(id);else S.selected.delete(id);
+    el.classList.toggle('selected',sel);
+    el.setAttribute('aria-pressed',String(sel));
+    el.setAttribute('aria-checked',String(sel));
+  }
+  saveSelection();
+  updateCounters();
 }
 function renderListGrid(){
   const q=($('#list-search').value||'').trim().toLowerCase();
@@ -724,18 +834,43 @@ function renderListGrid(){
   const cats={};
   S.items.forEach(i=>{cats[i.cat]=(cats[i.cat]||0)+1});
   $('#list-stats').innerHTML=Object.entries(cats).map(([k,v])=>
-    `<span class="stat-pill">${k}<b>${v}</b></span>`).join('')+
+    `<span class="stat-pill">${CAT_CN[k]||k}<b>${v}</b></span>`).join('')+
     `<span class="stat-pill">合计<b>${S.items.length}</b></span>`;
   $('#list-counter').textContent=`显示 ${list.length} / ${S.items.length}`;
   const grid=$('#list-grid');
-  if(list.length===0){grid.innerHTML=`<div class="empty"><div class="big">🗂</div><h3>清单为空</h3><p>先导出或切换到「迁移软件」页。</p></div>`;grid.className='';return}
-  grid.className='grid';
-  grid.innerHTML=list.map(i=>{
-    const [fg,bg]=TILE[i.cat]||TILE.tool;
-    return `<div class="soft-card"><div class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</div>
-      <div><div class="sname" title="${i.name}">${i.name}</div><div class="sid" title="${i.id}">${i.id}</div></div>
-      ${i.version?`<div class="sver">v${i.version}</div>`:''}</div>`;
+  if(list.length===0){
+    grid.innerHTML=`<div class="empty"><div class="big">🗂</div><h3>清单为空</h3><p>先到「迁移软件」页导出。</p></div>`;
+    grid.className='';return;
+  }
+  grid.className='';
+  const groups=groupedItems(list);
+  let html='';
+  Object.entries(groups).forEach(([cat,items])=>{
+    html+=`<div class="group"><div class="group-head">${CAT_CN[cat]||cat}<span class="gcount">${items.length}</span></div><div class="grid">`;
+    items.forEach(i=>{
+      const [fg,bg]=TILE[i.cat]||TILE.tool;
+      html+=`<div class="soft-card"><div class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</div>
+        <div><div class="sname">${escapeHtml(i.name)}</div><div class="sid">${escapeHtml(i.id)}</div></div>
+        ${i.version?`<div class="sver">v${i.version}</div>`:''}</div>`;
+    });
+    html+='</div></div>';
+  });
+  grid.innerHTML=html;
+}
+function renderSummary(){
+  const n=S.selected.size, total=S.items.length;
+  $('#sum-num').textContent=n;
+  $('#sum-total').textContent=total;
+  if(n===0){$('#sum-detail').textContent='尚未选择任何软件';$('#sum-bars').innerHTML='';$('#sum-hint').textContent='勾选卡片即可加入迁移范围，选择会自动保存。';return}
+  const byCat={};
+  S.items.forEach(i=>{if(S.selected.has(i.id))(byCat[i.cat]=(byCat[i.cat]||0)+1)});
+  $('#sum-detail').textContent=`将装回 ${n} 个软件 · ${Object.keys(byCat).length} 个分类`;
+  $('#sum-bars').innerHTML=Object.entries(byCat).map(([cat,cnt])=>{
+    const [fg]=TILE[cat]||TILE.tool;
+    const pct=total?Math.round(cnt/total*100):0;
+    return `<div class="sum-bar-row"><span class="cat">${CAT_CN[cat]||cat}</span><span class="sum-bar"><span class="fill" style="width:${Math.max(pct,4)}%;--bar-color:${fg}"></span></span><span class="cnt">${cnt}</span></div>`;
   }).join('');
+  $('#sum-hint').textContent='点击「从网络下载安装」前会再次确认范围。';
 }
 function renderAll(){
   renderCards();
@@ -743,15 +878,15 @@ function renderAll(){
   if(S.items.length>0)updateStepper(2);
 }
 function updateStepper(step){
-  for(let i=1;i<=3;i++){
+  for(let i=1;i<=4;i++){
     const node=$(`.step-node[data-step="${i}"]`),circle=$(`#sc${i}`);
+    if(!node)continue;
     node.className='step-node';
     if(i<step){node.classList.add('done');circle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'}
     else if(i===step){node.classList.add('on');circle.textContent=i}
     else{circle.textContent=i}
   }
-  if(step>=2)$('#sl1').classList.add('filled');
-  if(step>=3)$('#sl2').classList.add('filled');
+  for(let i=1;i<=3;i++){const l=$('#sl'+i);if(l)l.classList.toggle('filled',i<step)}
 }
 
 /* ==================== 导出 ==================== */
@@ -765,13 +900,13 @@ async function startExport(){
   sub.textContent='正在扫描本机已安装软件（winget 全量扫描），请稍候…';
   try{
     const {runId}=await api('POST','/export',{options:{}});
-    let last='';
-    await runForeground(runId,(line)=>{last=line.trim();if(last)meta.textContent=last});
+    await runForeground(runId,(line)=>{const t=line.trim();if(t)meta.textContent=t});
     const st=await api('GET','/state');
     $('#nav-count').textContent=(st.lists&&st.lists.exported&&st.lists.exported.total)||0;
     await loadPackages();
     toast(`导出完成：共发现 ${S.items.length} 个可迁移软件`,'ok');
     sub.textContent='导出完成 —— 下面列出全部可迁移软件，勾选需要装回新电脑的。';
+    updateStepper(2);
   }catch(e){
     toast('导出失败：'+e.message,'err');
     sub.textContent='导出失败，请重试。';
@@ -782,54 +917,145 @@ async function startExport(){
   }
 }
 
-/* ==================== 安装 ==================== */
-async function startInstall(){
-  if(S.installing)return;
+/* ==================== 确认模态 ==================== */
+function openConfirm(){
   if(S.items.length===0){toast('请先导出本机软件','err');return}
   if(S.selected.size===0){toast('请先勾选要迁移的软件','err');return}
   const ids=[...S.selected];
-  const dry=$('#dry-run').checked;
-  const btn=$('#btn-install');
-  S.installing=true;btn.disabled=true;
-  $('#install-label').textContent=dry?'演练中…':'安装中…';
-  setLog('');
-  try{
-    const {runId}=await api('POST','/run',{kind:'setup',options:{
-      dryRun:dry,onlyPackages:true,skipChoco:true,
-      list:ids.map(id=>{const it=S.items.find(x=>x.id===id);return it.version?id+'@'+it.version:id}),
-    }});
-    const st=await runForeground(runId,(line)=>appendLog(line));
-    if(st.exit_code===0){
-      toast(dry?('演练完成：'+ids.length+' 个软件将可安装'):('安装完成：'+ids.length+' 个软件已装回'),'ok');
-      updateStepper(3);
-    }else{
-      toast('任务异常退出（代码 '+st.exit_code+'）','err');
-    }
-  }catch(e){
-    toast('安装失败：'+e.message,'err');
-  }finally{
-    S.installing=false;btn.disabled=false;
-    $('#install-label').textContent='从网络下载安装';
-  }
+  $('#confirm-count').textContent=ids.length;
+  // 分类统计
+  const byCat={};
+  ids.forEach(id=>{const it=S.items.find(x=>x.id===id);const c=it?it.cat:'tool';byCat[c]=(byCat[c]||0)+1});
+  $('#confirm-stats').innerHTML=Object.entries(byCat).map(([c,n])=>
+    `<span class="stat-pill">${CAT_CN[c]||c}<b>${n}</b></span>`).join('');
+  // 列表
+  const shown=ids.slice(0,8);
+  const more=ids.length-8;
+  $('#confirm-list').innerHTML=shown.map(id=>{
+    const it=S.items.find(x=>x.id===id);
+    const [fg,bg]=it?TILE[it.cat]||TILE.tool:TILE.tool;
+    return `<div class="confirm-item"><span class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(it?it.name:id)}</span>
+      <span class="cname">${escapeHtml(it?it.name:id)}</span><span class="cid">${escapeHtml(id)}</span></div>`;
+  }).join('')+(more>0?`<div class="confirm-item" style="justify-content:center;color:var(--text-3);font-weight:600">… 另有 ${more} 个软件</div>`:'');
+  $('#confirm-dry').checked=$('#dry-run').checked;
+  $('#confirm-mask').classList.add('open');
+  $('#confirm-ok').focus();
 }
+function closeConfirm(){$('#confirm-mask').classList.remove('open')}
 
-/* 前台轮询直到任务结束，同时回调增量行 */
-async function runForeground(runId, onLine){
+/* ==================== 逐包安装队列 ==================== */
+function pkgLine(id){
+  const it=S.items.find(x=>x.id===id);
+  return it&&it.version?id+'@'+it.version:id;
+}
+function renderQueue(){
+  const box=$('#queue');
+  if(!box)return;
+  if(Q.items.length===0){box.innerHTML='';$('#queue-summary').innerHTML='';return}
+  const ok=Q.items.filter(x=>x.status==='ok').length;
+  const failed=Q.items.filter(x=>x.status==='failed').length;
+  const running=Q.items.filter(x=>x.status==='running').length;
+  const queued=Q.items.filter(x=>x.status==='queued').length;
+  box.innerHTML=Q.items.map(q=>{
+    const it=S.items.find(x=>x.id===q.id);
+    const name=it?it.name:q.id;
+    const statusCN={queued:'等待中',running:'安装中…',ok:'已完成',failed:'失败',canceled:'已取消'}[q.status]||q.status;
+    return `<div class="q-item ${q.status}" data-id="${q.id}">
+      <span class="q-dot"></span>
+      <span class="q-name">${escapeHtml(name)}</span>
+      <span class="q-id">${escapeHtml(q.id)}</span>
+      <span class="q-status">${statusCN}</span>
+      ${q.status==='failed'?`<button class="q-retry" data-retry="${q.id}">重试</button>`:''}
+    </div>`;
+  }).join('');
+  $$('.q-retry',box).forEach(b=>b.addEventListener('click',()=>retryPkg(b.dataset.retry)));
+  $('#queue-summary').innerHTML=`
+    <span class="pill queued">● 等待 ${queued}</span>
+    <span class="pill running">● 安装中 ${running}</span>
+    <span class="pill ok">✓ 完成 ${ok}</span>
+    <span class="pill failed">✗ 失败 ${failed}</span>`;
+  // 全局进度条
+  const done=ok+failed;
+  const pct=Q.items.length?Math.round(done/Q.items.length*100):0;
+  const fill=$('#progress-fill');
+  if(fill){fill.style.width=pct+'%';fill.className='progress-fill '+(failed?'err':(done===Q.items.length&&Q.items.length?'done':''))}
+}
+function setBtnInstall(installing,dry){
+  const btn=$('#btn-install');
+  btn.disabled=installing;
+  $('#install-label').textContent=installing?(dry?'演练中…':'安装中…'):'从网络下载安装';
+}
+async function runForeground(runId,onLine){
   let offset=0;
   const started=Date.now();
   for(;;){
     const r=await api('GET','/runs/'+runId+'?offset='+offset);
     if(r.delta&&r.delta.length){offset=r.newOffset;r.delta.forEach(l=>onLine&&onLine(l))}
     if(r.status==='finished'||r.status==='error')return r;
-    const elapsed=Math.round((Date.now()-started)/1000);
-    updateRunMeta(r.status,elapsed);
+    const sec=Math.round((Date.now()-started)/1000);
+    const m=$('#run-status');if(m)m.textContent=`${r.status==='running'?'运行中':'处理中'} · ${sec}s`;
     await new Promise(res=>setTimeout(res,700));
   }
 }
-function updateRunMeta(status,sec){
-  const m=$('#run-status');
-  if(!m)return;
-  m.textContent=`${status==='running'?'运行中':'处理中'} · ${sec}s`;
+async function confirmAndRun(){
+  const dry=$('#confirm-dry').checked;
+  $('#dry-run').checked=dry;
+  closeConfirm();
+  await runQueue([...S.selected],dry);
+}
+async function runQueue(ids,dry){
+  if(S.installing)return;
+  S.installing=true;Q.cancel=false;
+  setBtnInstall(true,dry);
+  setLog('');
+  Q.items=ids.map(id=>({id,status:'queued',runId:null}));
+  $('#card-install').style.display='';
+  updateStepper(3);
+  renderQueue();
+  const ok=[],fail=[];
+  for(const q of Q.items){
+    if(Q.cancel){q.status='canceled';renderQueue();break}
+    q.status='running';renderQueue();
+    appendLog('▶ 开始安装：'+q.id);
+    try{
+      const {runId}=await api('POST','/run',{kind:'setup',options:{dryRun:dry,onlyPackages:true,skipChoco:true,list:[pkgLine(q.id)]}});
+      q.runId=runId;
+      const st=await runForeground(runId,(line)=>appendLog(line));
+      q.exit=st.exit_code;
+      q.status=(st.exit_code===0)?'ok':'failed';
+      (q.status==='ok'?ok:fail).push(q.id);
+    }catch(e){
+      q.status='failed';q.err=e.message;fail.push(q.id);
+    }
+    renderQueue();
+  }
+  S.installing=false;
+  setBtnInstall(false,dry);
+  $('#run-status').textContent='';
+  updateStepper(4);
+  toast(dry?`演练完成：成功 ${ok.length} / 失败 ${fail.length}`:`安装完成：成功 ${ok.length} / 失败 ${fail.length}`, fail.length?'err':'ok');
+}
+async function retryPkg(id){
+  if(S.installing)return;
+  S.installing=true;
+  const dry=$('#dry-run').checked;
+  setBtnInstall(true,dry);
+  appendLog('▶ 重试安装：'+id);
+  const q=Q.items.find(x=>x.id===id);
+  q.status='running';q.err=null;renderQueue();
+  try{
+    const {runId}=await api('POST','/run',{kind:'setup',options:{dryRun:dry,onlyPackages:true,skipChoco:true,list:[pkgLine(id)]}});
+    q.runId=runId;
+    const st=await runForeground(runId,(line)=>appendLog(line));
+    q.status=st.exit_code===0?'ok':'failed';q.exit=st.exit_code;
+    toast(st.exit_code===0?('安装成功：'+id):('仍然失败：'+id),st.exit_code===0?'ok':'err');
+  }catch(e){
+    q.status='failed';q.err=e.message;
+    toast('重试失败：'+e.message,'err');
+  }
+  renderQueue();
+  S.installing=false;
+  setBtnInstall(false,dry);
 }
 
 /* ==================== 日志 ==================== */
@@ -847,7 +1073,7 @@ function appendLog(line){
   b.appendChild(div);
   b.scrollTop=b.scrollHeight;
 }
-function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function clearLogPanel(){$('#log-body').innerHTML='<div class="log-empty">已清空。</div>'}
 
 /* ==================== 日志视图 ==================== */
@@ -870,6 +1096,7 @@ const TITLES={migrate:'迁移软件',list:'软件清单',log:'运行日志'};
 function switchView(v){
   S.view=v;
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  $$('.nav-item').forEach(b=>b.dataset.view===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $$('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
   $('#view-title').textContent=TITLES[v];
   if(v==='log')loadFullLog();
@@ -893,11 +1120,14 @@ function closeAbout(){$('#about-mask').classList.remove('open')}
 function bindEvents(){
   $$('.nav-item').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
   $('#btn-export').addEventListener('click',startExport);
-  $('#btn-install').addEventListener('click',startInstall);
+  $('#btn-install').addEventListener('click',openConfirm);
+  $('#confirm-ok').addEventListener('click',confirmAndRun);
+  $('#confirm-cancel').addEventListener('click',closeConfirm);
+  $('#confirm-mask').addEventListener('click',e=>{if(e.target.id==='confirm-mask')closeConfirm()});
   $('#btn-refresh').addEventListener('click',async()=>{await loadPackages();toast('清单已刷新','ok')});
-  $('#btn-select-all').addEventListener('click',()=>{S.items.forEach(i=>S.selected.add(i.id));renderCards();});
-  $('#btn-select-none').addEventListener('click',()=>{S.selected.clear();renderCards();});
-  $('#search-input').addEventListener('input',e=>{S.search=e.target.value;renderCards();});
+  $('#btn-select-all').addEventListener('click',()=>{S.items.forEach(i=>S.selected.add(i.id));S.lastAnchor=null;saveSelection();renderCards();});
+  $('#btn-select-none').addEventListener('click',()=>{S.selected.clear();S.lastAnchor=null;saveSelection();renderCards();});
+  $('#search-input').addEventListener('input',e=>{S.search=e.target.value;S.lastAnchor=null;renderCards();});
   $('#list-search').addEventListener('input',()=>renderListGrid());
   $('#btn-clear-log').addEventListener('click',clearLogPanel);
   $('#about-open').addEventListener('click',openAbout);
@@ -907,15 +1137,16 @@ function bindEvents(){
   // 快捷键
   document.addEventListener('keydown',e=>{
     const mod=e.ctrlKey||e.metaKey;
-    if(mod&&(e.key==='f'||e.key==='F')){e.preventDefault();$('#search-input').focus()}
-    else if(mod&&(e.key==='a'||e.key==='A')){
+    if(e.key==='Escape'){closeAbout();closeConfirm();return}
+    if(mod&&(e.key==='f'||e.key==='F')){e.preventDefault();$('#search-input').focus();return}
+    if(mod&&(e.key==='a'||e.key==='A')){
       if(document.activeElement&&/input|textarea/i.test(document.activeElement.tagName))return;
-      e.preventDefault();S.items.forEach(i=>S.selected.add(i.id));renderCards();
-    }else if(e.key==='Escape'){closeAbout()}
-    else if(mod&&e.key==='Enter'){startInstall()}
-    else if(mod&&(e.key==='1'))switchView('migrate')
-    else if(mod&&(e.key==='2'))switchView('list')
-    else if(mod&&(e.key==='3'))switchView('log')
+      e.preventDefault();S.items.forEach(i=>S.selected.add(i.id));S.lastAnchor=null;saveSelection();renderCards();return;
+    }
+    if(mod&&e.key==='Enter'){openConfirm();return}
+    if(mod&&e.key==='1')switchView('migrate');
+    else if(mod&&e.key==='2')switchView('list');
+    else if(mod&&e.key==='3')switchView('log');
   });
 }
 
@@ -928,7 +1159,7 @@ function bindEvents(){
   try{
     await loadPackages();
   }catch(e){
-    $('#grid-wrap').innerHTML='<div class="empty"><div class="big">⚠️</div><h3>读取迁移清单失败</h3><p>'+escapeHtml(e.message)+'</p></div>';
+    $('#grid-wrap').innerHTML=`<div class="empty"><div class="big">⚠️</div><h3>读取迁移清单失败</h3><p>${escapeHtml(e.message)}</p><button class="btn btn-ghost" onclick="init();">重试</button></div>`;
   }
 })();
 </script>
