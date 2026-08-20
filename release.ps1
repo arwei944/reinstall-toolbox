@@ -134,7 +134,9 @@ else {
         --name "一键迁移工具" `
         --distpath (Join-Path $root 'dist') `
         --workpath (Join-Path $root 'build') `
-        (Join-Path $root 'web\gui.py')
+        --hidden-import webview.platforms.edgechromium `
+        --collect-all clr_loader `
+        (Join-Path $root 'web\app.py')
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] PyInstaller build failed." -ForegroundColor Red
         exit 1
