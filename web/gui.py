@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-一键迁移工具 - macOS 极简风格桌面窗口
+一键迁移工具 - macOS 极简风格桌面窗口（ui-ux-pro-max 设计智能）
 =====================================
-- 浅色 mac 极简设计：苹果灰白背景 / 大留白 / 圆角卡片 / 苹果蓝强调
-- 高清矢量图标：Segoe Fluent Icons / Segoe MDL2 Assets 字形字体（Windows 内置）
+- 设计方法：ui-ux-pro-max skill（Flat Design：扁平 / 无阴影 / 排版主导 / 图标驱动 / 无 emoji 图标）
+- 设计语言：苹果设计语言（灰白底 #F5F5F7 + 苹果蓝 #0071E3 + iOS 系统色）
+- 高清矢量图标：Segoe Fluent Icons / Segoe MDL2 Assets 字形字体（Windows 内置，无损缩放）
 - 服务全面精简：只保留「一键迁移已安装软件」核心流程
   （导出当前电脑已装软件 → 卡片勾选 → 从网络一键装回）
 
@@ -30,27 +31,37 @@ APP_TITLE = '一键迁移工具'
 ROOT = server.PROJECT_ROOT
 
 # ---------------------------------------------------------------------------
-# macOS 风格配色（参考苹果官方设计语言）
+# macOS 极简设计系统
+#   方法：ui-ux-pro-max skill → Flat Design（扁平 / 无阴影 / 排版主导 / 图标驱动）
+#   语言：苹果设计语言（灰白底 #F5F5F7 + 苹果蓝 #0071E3 + iOS 系统色）
+#   Primary #0071E3 · OK #34C759 · ERR #FF3B30 · WARN #FF9500
 # ---------------------------------------------------------------------------
-BG         = '#F5F5F7'   # 页面背景
+BG         = '#F5F5F7'   # 页面背景（苹果灰白）
 CARD       = '#FFFFFF'   # 卡片背景
-BORDER     = '#E3E3E8'   # 细边框
+BORDER     = '#E5E5EA'   # 细边框（苹果细灰）
 BORDER_ACT = '#0071E3'   # 选中卡片边框（苹果蓝）
-TEXT       = '#1D1D1F'   # 主文字
-DIM        = '#6E6E73'   # 次级文字
-FAINT      = '#AEAEB2'   # 弱化文字
-ACCENT     = '#0071E3'   # 苹果蓝
-ACCENT_HV  = '#0077ED'   # 悬停
-OK         = '#34C759'   # iOS 绿
-ERR        = '#FF3B30'   # iOS 红
-WARN       = '#FF9F0A'   # iOS 橙
-SEL_BG     = '#E8F1FD'   # 选中卡片背景（浅蓝）
-ICON_TILE  = '#F1F1F4'   # 图标方块底
-ICON_ACT   = '#DCEBFC'   # 选中图标方块底
-TOPBAR     = '#FFFFFF'   # 顶栏背景
-DIVIDER    = '#E8E8ED'   # 分割线
-BTN_HOVER  = '#ECECF0'
+TEXT       = '#1D1D1F'   # 主文字（苹果近黑）
+DIM        = '#6E6E73'   # 次级文字（苹果次级灰）
+FAINT      = '#86868B'   # 弱化文字（苹果浅灰）
+ACCENT     = '#0071E3'   # 苹果蓝（主强调：图标/勾选/选中边框）
+BTN_BG     = '#0071E3'   # 主按钮底（苹果蓝，白字对比度 4.65:1 ✓）
+BTN_HV     = '#0077ED'   # 主按钮 hover（略亮）
+SECOND     = '#34C759'   # secondary（iOS 绿）
+CTA        = '#0071E3'   # 导出按钮（同苹果蓝）
+CTA_HV     = '#0077ED'   # CTA hover
+OK         = '#34C759'   # 成功（iOS green）
+ERR        = '#FF3B30'   # 失败（iOS red）
+WARN       = '#FF9500'   # 警告（iOS orange）
+SEL_BG     = '#E8F1FC'   # 选中卡片背景（苹果蓝浅 tint）
+SEL_HV     = '#F5F9FF'   # 卡片 hover 背景（蓝白 tint）
+ICON_TILE  = '#F0F0F3'   # 图标方块底（浅灰）
+ICON_ACT   = '#E8F1FC'   # 选中图标方块底（蓝 tint）
+TOPBAR     = '#FBFBFD'   # 顶栏背景（浅白，毛玻璃观感）
+DIVIDER    = '#E5E5EA'   # 分割线（苹果细灰）
+BTN_HOVER  = '#F0F0F3'   # 次按钮 hover（浅灰）
 
+# 字体：Win11 Segoe UI Variable（SF Pro 观感等价）→ Segoe UI → 雅黑
+FONT_CANDIDATES = ('Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI')
 FONT   = 'Microsoft YaHei UI'
 MONO   = 'Cascadia Mono'
 FS     = 10
@@ -117,6 +128,17 @@ def icon_name_for(pkg_id):
         if any(k in pid for k in keys):
             return name
     return 'tool'
+
+
+# 分类图标着色（苹果系统色）：图标前景 / 图标方块底色
+_ICON_TINT = {
+    'browser': '#0071E3', 'chat': '#34C759', 'edit': '#AF52DE',
+    'term': '#FF9500', 'doc': '#FF3B30', 'tool': '#6E6E73',
+}
+_ICON_TILE_BG = {
+    'browser': '#E8F1FC', 'chat': '#EAF8EF', 'edit': '#F5EBFA',
+    'term': '#FFF4E5', 'doc': '#FFECEB', 'tool': '#F0F0F3',
+}
 
 
 def icon_char(name):
@@ -234,6 +256,11 @@ class App(tk.Tk):
         self._active_run = None      # (kind, run_id, log_view)
         self._last_off = 0
         self._ui_q = queue.Queue()   # 后台线程 → 主线程安全通道
+        self._hover_pid = None       # 当前 hover 的包 ID
+        self._card_canvases = {}     # pid → canvas（hover 局部重绘）
+
+        global FONT
+        FONT = self._pick_main_font() or FONT
 
         self._icon_font = self._pick_icon_font()
 
@@ -248,6 +275,17 @@ class App(tk.Tk):
 
         if os.environ.get('ONECLICK_AUTOTEST') == '1':
             self.after(300, self._autotest)
+
+    # ------------------------------------------------------------------ 字体
+    def _pick_main_font(self):
+        try:
+            fams = set(tkfont.families())
+        except Exception:
+            fams = set()
+        for name in FONT_CANDIDATES:
+            if name in fams:
+                return name
+        return None
 
     # ------------------------------------------------------------------ 图标字体
     def _pick_icon_font(self):
@@ -338,17 +376,21 @@ class App(tk.Tk):
         toolbar = tk.Frame(body, bg=BG)
         toolbar.pack(fill='x', pady=(18, 10))
 
-        def _tool_btn(text, cmd, icon=None, primary=False, side='left'):
+        def _tool_btn(text, cmd, icon=None, primary=False, cta=False, side='left'):
             label = ('  ' + icon + '  ' if icon else '  ') + text + '  '
+            if cta:
+                bg, hv, fg = CTA, CTA_HV, '#000000'
+            elif primary:
+                bg, hv, fg = BTN_BG, BTN_HV, '#FFFFFF'
+            else:
+                bg, hv, fg = CARD, BTN_HOVER, TEXT
             b = tk.Button(toolbar, text=label, relief='flat', bd=0,
-                          bg=ACCENT if primary else CARD,
-                          fg='#FFFFFF' if primary else TEXT,
-                          activebackground=ACCENT_HV if primary else BTN_HOVER,
-                          activeforeground='#FFFFFF' if primary else TEXT,
+                          bg=bg, fg=fg,
+                          activebackground=hv, activeforeground=fg,
                           font=(FONT, 9), padx=12, pady=5,
                           highlightthickness=1,
-                          highlightbackground=BORDER if not primary else ACCENT,
-                          command=cmd)
+                          highlightbackground=BORDER if not (primary or cta) else bg,
+                          cursor='hand2', command=cmd)
             b.pack(side=side, padx=(0 if side == 'left' else 8, 8))
             return b
 
@@ -359,7 +401,7 @@ class App(tk.Tk):
         tk.Label(toolbar, textvariable=self.sel_var, bg=BG, fg=DIM,
                  font=(FONT, 10)).pack(side='left', padx=6)
         _tool_btn('导出本机已装软件', self._start_export,
-                  icon=ICO['upload'], primary=True, side='right')
+                  icon=ICO['upload'], cta=True, side='right')
 
         # -- 卡片区（可滚动）--
         self.card_container, self.card_canvas, self.card_inner = make_scrollable_frame(body)
@@ -381,9 +423,10 @@ class App(tk.Tk):
         dry_cb.pack(side='left', padx=2)
 
         self.install_btn = tk.Button(action, text='  ' + ICO['download'] + '  从网络下载安装  ',
-                                     bg=ACCENT, fg='#FFFFFF', relief='flat', bd=0,
-                                     activebackground=ACCENT_HV, activeforeground='#FFFFFF',
+                                     bg=BTN_BG, fg='#FFFFFF', relief='flat', bd=0,
+                                     activebackground=BTN_HV, activeforeground='#FFFFFF',
                                      font=(FONT, 12, 'bold'), padx=26, pady=10,
+                                     highlightthickness=1, highlightbackground=BTN_BG,
                                      cursor='hand2', command=self._start_install)
         self.install_btn.pack(side='right', padx=(8, 0))
 
@@ -425,6 +468,7 @@ class App(tk.Tk):
     def _render_cards(self):
         for w in self.card_inner.winfo_children():
             w.destroy()
+        self._card_canvases = {}
         self._empty_hint = None
         items = getattr(self, '_card_items', [])
         if not items:
@@ -458,27 +502,35 @@ class App(tk.Tk):
             card = tk.Canvas(inner, width=self.CARD_W, height=self.CARD_H,
                              bg=BG, highlightthickness=0, bd=0, cursor='hand2')
             card.bind('<Button-1>', lambda e, p=pid: self._toggle_card(p))
+            card.bind('<Enter>', lambda e, p=pid: self._card_hover(p, True))
+            card.bind('<Leave>', lambda e, p=pid: self._card_hover(p, False))
             card.grid(row=i // cols, column=i % cols, padx=self.GAP // 2, pady=self.GAP // 2)
-            self._draw_card(card, it, var.get())
+            self._card_canvases[pid] = card
+            self._draw_card(card, it, var.get(), pid == self._hover_pid)
 
-    def _draw_card(self, cv, it, selected):
+    def _draw_card(self, cv, it, selected, hover=False):
         cv.delete('all')
         W, H = self.CARD_W, self.CARD_H
         pid = it['id']
         name = display_name(pid)
         ver = it.get('version') or ''
 
-        # 卡片背景 + 边框
+        # 卡片背景 + 边框（扁平：无阴影，靠边框与留白建立层级）
         if selected:
-            round_rect(cv, 1, 1, W - 1, H - 1, r=11, fill=SEL_BG, outline=BORDER_ACT, width=1.6)
+            fill = '#DCEBFA' if hover else SEL_BG
+            round_rect(cv, 1, 1, W - 1, H - 1, r=12, fill=fill,
+                       outline=BORDER_ACT, width=1.8)
         else:
-            round_rect(cv, 1, 1, W - 1, H - 1, r=11, fill=CARD, outline=BORDER, width=1)
+            fill = SEL_HV if hover else CARD
+            outline = '#C7C7CC' if hover else BORDER
+            round_rect(cv, 1, 1, W - 1, H - 1, r=12, fill=fill,
+                       outline=outline, width=1)
 
-        # 图标方块
+        # 图标方块（按软件分类着色：浏览器蓝/通讯绿/编辑器紫/开发橙/文档红/工具灰）
         ic = icon_name_for(pid)
-        tile_bg = ICON_ACT if selected else ICON_TILE
-        tile_fg = ACCENT if selected else DIM
-        round_rect(cv, 14, 14, 46, 46, r=9, fill=tile_bg, outline='')
+        tile_bg = _ICON_TILE_BG.get(ic, ICON_TILE)
+        tile_fg = _ICON_TINT.get(ic, ACCENT)
+        round_rect(cv, 14, 14, 46, 46, r=10, fill=tile_bg, outline='')
         cv.create_text(30, 30, text=icon_char(ic), font=(self._icon_font, 16), fill=tile_fg)
 
         # 名称（截断）
@@ -502,6 +554,17 @@ class App(tk.Tk):
         else:
             cv.create_oval(cx - r, cy - r, cx + r, cy + r, fill=CARD,
                            outline=BORDER, width=1.2)
+
+    def _card_hover(self, pid, on):
+        self._hover_pid = pid if on else None
+        cv = self._card_canvases.get(pid)
+        if cv is None:
+            return
+        it = next((x for x in getattr(self, '_card_items', []) if x['id'] == pid), None)
+        if it is None:
+            return
+        var = self._card_vars.get(pid)
+        self._draw_card(cv, it, bool(var and var.get()), on)
 
     def _toggle_card(self, pid):
         var = self._card_vars.get(pid)
