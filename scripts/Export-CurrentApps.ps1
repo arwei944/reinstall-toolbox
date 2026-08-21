@@ -10,8 +10,14 @@
 #     - winget / msstore 源  -> 主迁移清单（重装后 winget 可装回）
 #     - ARP / MSIX（非托管）  -> 参考清单（winget 无对应包，仅供查看）
 #
+# 桌面快捷方式过滤（默认开启）：
+#   只迁移"桌面有快捷方式"的软件——扫描桌面 .lnk，匹配已安装应用。
+#   浏览器 PWA 快捷方式（chrome.exe 等）归并为其浏览器（Chrome/Edge/Firefox）。
+#   加 -IncludeAll 可导出全部已装应用（旧行为）。
+#
 # 用法：
-#   .\scripts\Export-CurrentApps.ps1                       # 默认导出
+#   .\scripts\Export-CurrentApps.ps1                       # 默认：只迁移桌面有快捷方式的软件
+#   .\scripts\Export-CurrentApps.ps1 -IncludeAll           # 导出全部已装应用
 #   .\scripts\Export-CurrentApps.ps1 -NoExclude            # 不排除运行时/依赖包
 #   .\scripts\Export-CurrentApps.ps1 -Path .\config\winget-packages.txt
 #   .\scripts\Export-CurrentApps.ps1 -UnmanagedPath .\config\ref-unmanaged.txt
@@ -21,7 +27,8 @@
 param(
     [string]$Path = '',
     [string]$UnmanagedPath = '',
-    [switch]$NoExclude
+    [switch]$NoExclude,
+    [switch]$IncludeAll   # 默认只迁移"桌面有快捷方式"的软件；加此参数导出全部已装应用
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -29,6 +36,76 @@ $projectRoot = Get-ProjectRoot
 
 # 让子进程（winget）stdout 按 UTF-8 解码（PS5.1 默认按 ANSI 解码，中文会乱码）
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+
+# ==============================================================================
+# 桌面快捷方式过滤：只迁移"桌面有快捷方式"的软件
+# ==============================================================================
+# 浏览器 PWA（chrome.exe / chrome_proxy.exe 等）快捷方式本身无独立包，
+# 但它们的存在说明对应的浏览器（Chrome/Edge/Firefox）正在使用，隐含纳入。
+$script:PwaBrowserMap = @{
+    'chrome.exe'       = 'Google Chrome'
+    'chrome_proxy.exe' = 'Google Chrome'
+    'msedge.exe'       = 'Microsoft Edge'
+    'firefox.exe'      = 'Mozilla Firefox'
+    'iexplore.exe'     = 'Internet Explorer'
+}
+
+function Get-DesktopShortcutNames {
+    # 返回桌面 .lnk 快捷方式名集合；浏览器 PWA 快捷方式归并为其浏览器显示名
+    $ErrorActionPreference = 'SilentlyContinue'
+    $names = New-Object 'System.Collections.Generic.HashSet[string]'
+    $ws = New-Object -ComObject WScript.Shell
+
+    $desktops = @()
+    $sf = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
+    if ($sf.Desktop) { $desktops += $sf.Desktop }
+    $desktops += [Environment]::GetFolderPath('Desktop')
+    $desktops += 'C:\Users\Public\Desktop'
+
+    foreach ($d in $desktops) {
+        if (-not $d -or -not (Test-Path $d)) { continue }
+        Get-ChildItem (Join-Path $d '*.lnk') -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $lnk = $ws.CreateShortcut($_.FullName)
+                $t = $lnk.TargetPath
+                if (-not $t -or -not (Test-Path $t)) { return }
+                $exe = [System.IO.Path]::GetFileName($t).ToLower()
+                if ($script:PwaBrowserMap.ContainsKey($exe)) {
+                    [void]$names.Add($script:PwaBrowserMap[$exe])   # PWA -> 浏览器
+                }
+                else {
+                    [void]$names.Add($_.BaseName)                    # 普通应用快捷方式
+                }
+            }
+            catch {}
+        }
+    }
+    return $names
+}
+
+function ConvertTo-NormName {
+    # 名称归一化：小写 + 去括号内容 + 去符号，只留字母数字/中文（用于宽松匹配）
+    param([string]$s)
+    $x = $s.ToLower()
+    $x = $x -replace '[\(\[].*?[\)\]]', ''
+    $x = $x -replace '[^a-z0-9一-鿿]', ''
+    return $x
+}
+
+function Test-ShortcutMatch {
+    # 应用显示名是否命中某个桌面快捷方式名（双向包含，长度>=2 防过短误匹配）
+    param([string]$displayName, $shortcutNames)
+    $dn = ConvertTo-NormName $displayName
+    if (-not $dn) { return $false }
+    foreach ($sn in $shortcutNames) {
+        $n = ConvertTo-NormName $sn
+        if (-not $n) { continue }
+        if ($dn -eq $n -or ($dn.Length -ge 2 -and $n.Length -ge 2 -and ($dn.Contains($n) -or $n.Contains($dn)))) {
+            return $true
+        }
+    }
+    return $false
+}
 
 if (-not $Path) {
     $Path = Join-Path $projectRoot 'config\winget-packages.exported.txt'
@@ -113,6 +190,15 @@ foreach ($rawLine in ($text -split "`r?`n")) {
             Source = $type
         }
     }
+}
+
+# ---- 2.5 桌面快捷方式过滤（默认只迁移桌面有快捷方式的软件；-IncludeAll 关闭）----
+if (-not $IncludeAll) {
+    $shortcutNames = Get-DesktopShortcutNames
+    $before = $rows.Count
+    $rows = @($rows | Where-Object { Test-ShortcutMatch $_.Name $shortcutNames })
+    $filteredOut = $before - $rows.Count
+    Write-Log "Desktop-shortcut filter: kept $($rows.Count) of $before apps (excluded $filteredOut without desktop shortcut)." -Level Info
 }
 
 # ---- 3. 分类 ----
