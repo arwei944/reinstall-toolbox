@@ -6,7 +6,7 @@
 #   - "#" 开头为注释
 #   - "[分组]" 为分组标题（仅用于可读性，安装时自动忽略）
 #   - 空行自动忽略
-#   - 所有 ID 均已通过 winget search --id 验证
+#   - 示例 ID 大多已实测；新增项请先 `winget search <关键词>` 确认 ID
 #
 # 生成方式（从当前机器导出已装软件，替代手写）：
 #   .\scripts\Export-CurrentApps.ps1 -Path .\config\winget-packages.txt
@@ -24,7 +24,7 @@ Mozilla.Firefox
 Microsoft.Edge
 
 [通讯办公]
-Tencent.WeChat              # 微信
+Tencent.WeChat.Universal    # 微信
 Tencent.QQ
 Kingsoft.WPSOffice          # WPS Office
 

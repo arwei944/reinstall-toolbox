@@ -37,6 +37,9 @@ $projectRoot = Get-ProjectRoot
 if (-not $ListFile) { $ListFile = Join-Path $projectRoot 'config\winget-packages.txt' }
 if (-not $LogFile)  { $LogFile  = Join-Path $projectRoot 'setup.log' }
 
+# 汇总子阶段退出码（任一阶段失败则整体非 0，供上层/前端正确感知失败）
+$exitCode = 0
+
 # ---- Banner ----------------------------------------------------------------
 Write-Host ""
 Write-Host "  ==================================================" -ForegroundColor Cyan
@@ -68,6 +71,7 @@ if (-not $OnlyConfig) {
     # 1a. winget 包
     & (Join-Path $scriptRoot 'scripts\Install-WingetPackages.ps1') `
         -ListFile $ListFile -LogFile $LogFile -DryRun:$DryRun
+    if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
 
     # 1b. Chocolatey 扩展（可选）
     if (-not $SkipChoco) {
@@ -77,22 +81,12 @@ if (-not $OnlyConfig) {
             if ($chocoPkgs.Count -gt 0) {
                 & (Join-Path $scriptRoot 'scripts\Install-ChocoPackages.ps1') `
                     -LogFile $LogFile -DryRun:$DryRun
+                if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
             }
             else {
                 Write-Log "Chocolatey list is empty, skipped. (config\choco-packages.txt)" -Level Info -LogFile $LogFile
             }
         }
-    }
-
-    # 1c. 开发服务提示
-    if (Test-Command 'docker') {
-        Write-Log "Docker detected. Dev services can be started with docker compose." -Level Ok -LogFile $LogFile
-        Show-ServiceHint
-    }
-    elseif (Test-Path (Join-Path $projectRoot 'compose\docker-compose.yml')) {
-        Write-Log "Docker not detected yet. Docker Desktop is in the winget list." -Level Info -LogFile $LogFile
-        Write-Log "After install, start dev services with:" -Level Info
-        Write-Host "    docker compose -f .\compose\docker-compose.yml up -d" -ForegroundColor Cyan
     }
 }
 
@@ -101,6 +95,7 @@ if ((-not $OnlyPackages) -and (-not $SkipConfig)) {
     Write-Host ""
     Write-Log "========== STAGE 2: System configuration ==========" -Level Step -LogFile $LogFile
     & (Join-Path $scriptRoot 'scripts\Configure-System.ps1') -LogFile $LogFile -DryRun:$DryRun
+    if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
 }
 else {
     Write-Log "System configuration skipped." -Level Info -LogFile $LogFile
@@ -110,5 +105,6 @@ else {
 Write-Host ""
 Write-Log "========== DONE ==========" -Level Step -LogFile $LogFile
 Write-Log "Log written to: $LogFile" -Level Info
-Write-Log "Tip: Reboot the machine, then verify services with docker compose ps." -Level Info
+Write-Log "Tip: Reboot the machine to finish applying changes." -Level Info
 Write-Host ""
+exit $exitCode

@@ -46,10 +46,11 @@ foreach ($pkg in $packages) {
         continue
     }
 
-    # 已安装检查：choco list --local-only --exact 退出码 0 = 已安装
+    # 已安装检查：choco list --exact 找不到包时退出码仍为 0（仅输出为空），
+    # 因此不能用退出码判断，改为匹配输出中的包名。
     Write-Log "Checking: $pkg ..." -Level Info -LogFile $LogFile
-    $null = & choco list --local-only --exact $pkg 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    $chk = (& choco list --local-only --exact $pkg 2>$null) -join ' '
+    if ($chk -like "*$pkg*") {
         Write-Log "  already installed, skipped: $pkg" -Level Info -LogFile $LogFile
         $skipped += $pkg
         continue

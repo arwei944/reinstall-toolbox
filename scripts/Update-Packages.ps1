@@ -47,6 +47,9 @@ elseif ($ListFile) {
         if ($at -gt 0) { $pkg = $entry.Substring(0, $at).Trim() }
         $null = & winget list --id $pkg --accept-source-agreements --disable-interactivity 2>$null
         if ($LASTEXITCODE -eq 0) { $targets += $pkg }
+        elseif ($LASTEXITCODE -ne 20) {
+            Write-Log "  (winget list exit=$($LASTEXITCODE) for $pkg — 源异常或未知状态，跳过)" -Level Warn -LogFile $logFile
+        }
     }
     Write-Log "$($targets.Count) of listed packages are installed." -Level Info -LogFile $logFile
 }
@@ -89,7 +92,8 @@ foreach ($pkg in $targets) {
     $msg = ($output -join ' ')
 
     if ($LASTEXITCODE -eq 0) {
-        if ($msg -match 'No available upgrade') {
+        # 匹配英文/中文系统的「已是最新」提示（winget 输出随系统语言）
+        if ($msg -match 'No available upgrade|没有可用的升级|已是最新|已安装最新') {
             Write-Log "  already latest: $pkg" -Level Info -LogFile $logFile
             $skipped += $pkg
         }

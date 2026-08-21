@@ -75,24 +75,7 @@ $newVer = "$maj.$min.$pat"
 $today  = Get-Date -Format 'yyyy-MM-dd'
 Write-Host "Version   : $($ver.version) -> $newVer"
 
-# ---- 3. 更新 version.json ---------------------------------------------------
-$newVerObj = [ordered]@{
-    name             = $ver.name
-    version          = $newVer
-    previous_version = $ver.version
-    release_date     = $today
-    summary          = $ver.summary
-    repository       = $ver.repository
-}
-if ($DryRun) {
-    Write-Host "  [DryRun] update version.json -> $newVer"
-}
-else {
-    Set-Content -Path $verPath -Value ($newVerObj | ConvertTo-Json) -Encoding UTF8
-    Write-Host "  updated version.json"
-}
-
-# ---- 4. 更新 CHANGELOG.md ---------------------------------------------------
+# ---- 2.5 读取并解析 CHANGELOG（供摘要提取与版本节转换复用）--------------------
 $clPath = Join-Path $root 'CHANGELOG.md'
 if (-not (Test-Path $clPath)) {
     Write-Host "[ERROR] CHANGELOG.md not found: $clPath" -ForegroundColor Red
@@ -105,13 +88,40 @@ if ($relIdx -lt 0) {
     Write-Host "[ERROR] CHANGELOG.md has no [Unreleased] section." -ForegroundColor Red
     exit 1
 }
-# 把 [Unreleased] 节正文整体移到新版本节下，[Unreleased] 变为空节（Keep a Changelog 规范）
+# 把 [Unreleased] 节正文整体取出（将归入新版本节），剩余部分保留
 $afterTitle = $cl.Substring($relIdx + $unreleased.Length)
 $body = $afterTitle
 $nextPos = $afterTitle.IndexOf("`n## ")
 if ($nextPos -ge 0) { $body = $afterTitle.Substring(0, $nextPos) }
 $rest = $afterTitle.Substring($body.Length).TrimStart([char[]]"`r`n `t")
 $body = $body.Trim([char[]]"`r`n `t")
+
+# ---- 3. 更新 version.json ---------------------------------------------------
+# 从 CHANGELOG 新版本节提取首个章节标题作为本版摘要（随版本更新，而非透传旧值）
+$newSummary = ($body -split "`n" | Where-Object { $_ -match '^###\s+' } |
+    Select-Object -First 1 | ForEach-Object { $_ -replace '^###\s+', '' } | ForEach-Object { $_.Trim() })
+if (-not $newSummary) { $newSummary = $ver.summary }
+
+$newVerObj = [ordered]@{
+    name             = $ver.name
+    version          = $newVer
+    previous_version = $ver.version
+    release_date     = $today
+    summary          = $newSummary
+    repository       = $ver.repository
+}
+if ($DryRun) {
+    Write-Host "  [DryRun] update version.json -> $newVer (summary: $newSummary)"
+}
+else {
+    # 显式无 BOM UTF-8 写入，消除 PS5.1/pwsh7 的 Set-Content 编码漂移
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($verPath, ($newVerObj | ConvertTo-Json), $utf8NoBom)
+    Write-Host "  updated version.json"
+}
+
+# ---- 4. 更新 CHANGELOG.md ---------------------------------------------------
+# 复用 2.5 解析出的 $body/$rest：Unreleased 正文归入新版本节，Unreleased 置空
 $newCl = $cl.Substring(0, $relIdx) + "## [$newVer] - $today" +
     ($(if ($body) { "`n`n$body" } else { '' })) +
     "`n`n## [Unreleased]" +
@@ -120,7 +130,8 @@ if ($DryRun) {
     Write-Host "  [DryRun] CHANGELOG.md: [Unreleased] -> [$newVer] - $today"
 }
 else {
-    Set-Content -Path $clPath -Value $newCl -Encoding UTF8
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($clPath, $newCl, $utf8NoBom)
     Write-Host "  updated CHANGELOG.md"
 }
 

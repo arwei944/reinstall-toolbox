@@ -50,12 +50,17 @@ foreach ($entry in $packages) {
     }
 
     # ---- 1. 检查是否已安装（winget list 退出码 0 = 已安装）----
+    # winget 约定：20 = 未安装；其它非 0 码可能表示源异常/网络问题，
+    # 此时仍尝试安装（winget install 自身幂等），但给出告警日志。
     Write-Log "Checking: $display ..." -Level Info -LogFile $LogFile
     $null = & winget list --id $id --accept-source-agreements --disable-interactivity 2>$null
     if ($LASTEXITCODE -eq 0) {
         Write-Log "  already installed, skipped: $display" -Level Info -LogFile $LogFile
         $skipped += $display
         continue
+    }
+    elseif ($LASTEXITCODE -ne 20) {
+        Write-Log "  (winget list exit=$($LASTEXITCODE) — 源异常或未知状态，仍尝试安装)" -Level Warn -LogFile $LogFile
     }
 
     # ---- 2. 安装（指定版本时带 --version）----

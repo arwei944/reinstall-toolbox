@@ -31,10 +31,6 @@ echo [4/4] Copying exe to project root...
 copy /y "dist\一键迁移工具.exe" "一键迁移工具.exe" >nul
 if errorlevel 1 goto :fail
 
-echo [3/3] Copying exe to project root...
-copy /y "dist\一键迁移工具.exe" "一键迁移工具.exe" >nul
-if errorlevel 1 goto :fail
-
 echo.
 echo ============================================================
 echo   Done! Double-click "一键迁移工具.exe" to open the app.

@@ -120,9 +120,16 @@ $cfgMeta = @{
 # 从 config\system-config.json 合并覆盖（Web 面板保存的开关，可覆盖上面的默认值）
 # ==============================================================================
 $sysCfgPath = Join-Path (Get-ProjectRoot) 'config\system-config.json'
+$saved = $null
 if (Test-Path $sysCfgPath) {
-    $reader = New-Object System.IO.StreamReader($sysCfgPath, [System.Text.Encoding]::UTF8)
-    try { $saved = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Close() }
+    try {
+        $reader = New-Object System.IO.StreamReader($sysCfgPath, [System.Text.Encoding]::UTF8)
+        try { $saved = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Close() }
+    }
+    catch {
+        Write-Log "system-config.json 读取失败，使用默认配置: $($_.Exception.Message)" -Level Warn -LogFile $LogFile
+        $saved = $null
+    }
     if ($saved) {
         foreach ($prop in $saved.PSObject.Properties) {
             $dot = $prop.Name.IndexOf('.')
@@ -198,7 +205,8 @@ foreach ($groupName in $cfg.Keys) {
                     Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'TaskbarMn' -Value 0 -Type DWord
                 }
                 'Taskbar.AlignTaskbarLeft' {
-                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'TaskbarAl' -Value 0 -Type DWord
+                    # Win11：TaskbarAl = 0 居中、1 左对齐（命名与值方向一致）
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'TaskbarAl' -Value 1 -Type DWord
                 }
 
                 # ---- Privacy ----

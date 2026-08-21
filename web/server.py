@@ -16,6 +16,7 @@ PowerShell 脚本，并把前端静态页面托管到本机。
 """
 
 import ctypes
+import glob
 import json
 import os
 import re
@@ -57,6 +58,10 @@ PORT = int(os.environ.get('PORT', '8787'))
 _LOCK = threading.Lock()
 _RUNS = {}                     # run_id -> dict
 _RUN_ORDER = []                # 保持插入顺序
+
+# 环境状态缓存（winget/pwsh 探测较慢，避免每次刷新都同步跑子进程）
+_STATE_CACHE = {'t': 0.0, 'data': None}
+_STATE_TTL = 30.0             # 秒
 
 
 # ---------------------------------------------------------------------------
@@ -140,7 +145,9 @@ def build_ps_call(rel_script, arg_tokens=()):
 
 
 def build_setup_cmd(opts):
+    """构造 setup.ps1 命令行；若传了勾选结果 list，返回 (cmd, 临时清单路径)。"""
     tokens = []
+    tmp_path = None
     if opts.get('dryRun'):       tokens.append('-DryRun')
     if opts.get('skipConfig'):   tokens.append('-SkipConfig')
     if opts.get('skipChoco'):    tokens.append('-SkipChoco')
@@ -148,20 +155,30 @@ def build_setup_cmd(opts):
     if opts.get('onlyConfig'):   tokens.append('-OnlyConfig')
     list_src = opts.get('listFile')
     if not list_src and opts.get('list'):
-        # 前端勾选结果 -> 写临时迁移清单（不触碰原始清单文件）
+        # 前端勾选结果 -> 写唯一名临时迁移清单（不触碰原始清单文件）
         pkg_lines = []
         for entry in opts['list']:
             entry = (entry or '').strip()
             if entry and not entry.startswith('#'):
                 pkg_lines.append(entry)
-        tmp_path = os.path.join(CONFIG_DIR, '_migrate_selection.txt')
+        tmp_path = os.path.join(CONFIG_DIR, '_migrate_selection_%s.txt' % uuid.uuid4().hex[:8])
         with open(tmp_path, 'w', encoding='utf-8-sig', newline='\n') as f:
             f.write('\n'.join(pkg_lines) + ('\n' if pkg_lines else ''))
+        # 顺带清理历史残留的临时清单（最多保留 5 个最新，防极端崩溃积累）
+        try:
+            leftovers = sorted(
+                p for p in glob.glob(os.path.join(CONFIG_DIR, '_migrate_selection_*.txt'))
+                if p != tmp_path
+            )
+            for old in leftovers[:-5]:
+                os.remove(old)
+        except OSError:
+            pass
         list_src = tmp_path
     if list_src:
         # 指定安装来源清单（默认 config/winget-packages.txt）
         tokens.append('-ListFile {0}'.format(ps_quote(list_src)))
-    return build_ps_call('setup.ps1', tokens)
+    return build_ps_call('setup.ps1', tokens), tmp_path
 
 
 def build_export_cmd(opts):
@@ -188,9 +205,10 @@ def _spawn_run(run_id, cmd, cwd):
             )
             for raw in proc.stdout:
                 line = raw.decode('utf-8', errors='replace')
-                run['lines'].append(line)
-                if len(run['lines']) > 4000:   # 保留最近 4000 行，防内存膨胀
-                    run['lines'] = run['lines'][-4000:]
+                with _LOCK:
+                    run['lines'].append(line)
+                    if len(run['lines']) > 4000:   # 保留最近 4000 行，防内存膨胀
+                        run['lines'] = run['lines'][-4000:]
             proc.wait()
             run['exit_code'] = proc.returncode
             run['status'] = 'finished'
@@ -202,6 +220,13 @@ def _spawn_run(run_id, cmd, cwd):
             run['error'] = str(exc)
         finally:
             run['finished'] = time.time()
+            # 清理本次运行生成的临时迁移清单（异常崩溃时可能残留）
+            tmp = run.pop('tmp', None)
+            if tmp and os.path.isfile(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
 
     t = threading.Thread(target=target, daemon=True)
     t.start()
@@ -218,6 +243,7 @@ def start_run(kind, payload):
         'started': time.time(),
         'finished': None,
         'error': None,
+        'tmp': None,
     }
     with _LOCK:
         _RUNS[run_id] = run
@@ -227,7 +253,9 @@ def start_run(kind, payload):
             _RUNS.pop(old, None)
 
     if kind == 'setup':
-        cmd = build_setup_cmd(payload.get('options', {}))
+        cmd, tmp = build_setup_cmd(payload.get('options', {}))
+        if tmp:
+            run['tmp'] = tmp
     elif kind == 'export':
         cmd = build_export_cmd(payload.get('options', {}))
     else:
@@ -276,10 +304,10 @@ def get_run(run_id):
 # 软件清单读写
 # ---------------------------------------------------------------------------
 def _split_inline_comment(rest):
-    """拆分行内注释：'id # 说明' -> ('id', '说明')。与 common.ps1 规则一致。"""
-    m = re.search(r'\s+#\s+(.*)$', rest)
-    if m:
-        return rest[:m.start()].strip(), m.group(1).strip()
+    """拆分行内注释：'id # 说明' -> ('id', '说明')。与 common.ps1 的 IndexOf(' #') 规则一致。"""
+    m = rest.find(' #')
+    if m >= 0:
+        return rest[:m].strip(), rest[m + 2:].strip()
     return rest.strip(), ''
 
 
@@ -353,7 +381,8 @@ def render_package_lines(items):
                     line += ' # ' + it['comment']
                 out.append(line)
             else:
-                out.append('# ' + pid)
+                # 禁用项优先保留原始注释行（含原格式），无原文时重建为 '# id'
+                out.append(it.get('text') or ('# ' + pid))
     return '\n'.join(out)
 
 
@@ -420,12 +449,17 @@ def get_version():
 # 环境状态
 # ---------------------------------------------------------------------------
 def get_state():
+    """返回环境状态（带 TTL 缓存，避免每次请求都同步跑子进程）。"""
+    now = time.time()
+    with _LOCK:
+        if _STATE_CACHE['data'] is not None and now - _STATE_CACHE['t'] < _STATE_TTL:
+            return _STATE_CACHE['data']
+
     _, wv, _ = run_sync(['winget', '--version'], timeout=20)
     _, pv, _ = run_sync(['pwsh', '--version'], timeout=15)
 
     log = tail_file(LOG_FILE, 5)
-
-    return {
+    data = {
         'admin': is_admin(),
         'version': get_version()['version'],
         'winget': wv.strip() or None,
@@ -436,6 +470,10 @@ def get_state():
                 'size': os.path.getsize(LOG_FILE) if os.path.isfile(LOG_FILE) else 0,
                 'last_lines': log},
     }
+    with _LOCK:
+        _STATE_CACHE['t'] = now
+        _STATE_CACHE['data'] = data
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -508,7 +546,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._fail(405, 'method not allowed')
         except Exception as exc:  # pragma: no cover
-            self._fail(500, 'internal error: ' + str(exc))
+            print('500 on %s: %s' % (path, exc), file=sys.stderr)
+            self._fail(500, 'internal error')
 
     def _serve_static(self, path):
         if path == '/CHANGELOG.md':
@@ -525,7 +564,13 @@ class Handler(BaseHTTPRequestHandler):
         else:
             rel = path.lstrip('/')
         full = os.path.normpath(os.path.join(STATIC_DIR, rel))
-        if not full.startswith(os.path.normpath(STATIC_DIR)) or not os.path.isfile(full):
+        base = os.path.normpath(STATIC_DIR)
+        # Windows 文件系统大小写不敏感：统一小写比较，避免 /Static/... 误 404
+        if os.name == 'nt':
+            full_cmp, base_cmp = full.lower(), base.lower()
+        else:
+            full_cmp, base_cmp = full, base
+        if not full_cmp.startswith(base_cmp) or not os.path.isfile(full):
             self._fail(404, 'not found')
             return
         ext = os.path.splitext(full)[1].lower()
@@ -561,7 +606,11 @@ class Handler(BaseHTTPRequestHandler):
             if not rid:
                 self._fail(400, 'missing run id')
                 return
-            offset = int(query.get('offset', ['0'])[0] or 0)
+            try:
+                offset = int(query.get('offset', ['0'])[0] or 0)
+            except ValueError:
+                self._fail(400, 'invalid offset')
+                return
             with _LOCK:
                 run = _RUNS.get(rid)
             if not run:

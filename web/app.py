@@ -34,7 +34,8 @@ def _pick_port(base=8787, tries=20):
     """从 base 起找一个空闲端口。"""
     for port in range(base, base + tries):
         try:
-            server.ThreadingHTTPServer(('127.0.0.1', port), server.Handler)
+            probe = server.ThreadingHTTPServer(('127.0.0.1', port), server.Handler)
+            probe.server_close()   # 立即释放探测占用的端口
             return port
         except OSError:
             continue
@@ -77,9 +78,13 @@ def main():
     )
     webview.start()
 
-    # 窗口关闭后停止服务
+    # 窗口关闭后停止服务并释放端口
     try:
         httpd.shutdown()
+    except Exception:
+        pass
+    try:
+        httpd.server_close()
     except Exception:
         pass
 

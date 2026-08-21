@@ -42,6 +42,7 @@ $excludePrefixes = @(
     'Microsoft.VCRedist.'
     'Microsoft.VCLibs.'
     'Microsoft.DotNet.Native'
+    'Microsoft.DotNet.DesktopRuntime'
     'Microsoft.NET.Native'
     'Microsoft.WindowsAppRuntime.'
     'Microsoft.WinAppRuntime.'
@@ -103,6 +104,7 @@ foreach ($rawLine in ($text -split "`r?`n")) {
         $type = 'ARP'
         if ($t -match 'MSIX\\') { $type = 'MSIX' }
         $parts = @($t -split '\s{2,}')
+        if ($parts.Count -lt 2) { $parts = @($t -split '\s+') }   # 列间单空格时回退
         $rows += [pscustomobject]@{
             Name   = $parts[0].Trim()
             Id     = ''

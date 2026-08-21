@@ -782,11 +782,11 @@ function renderCards(){
       const vi=vis++;
       const sel=S.selected.has(i.id);
       const [fg,bg]=TILE[i.cat]||TILE.tool;
-      html+=`<button type="button" class="soft-card ${sel?'selected':''}" data-id="${i.id}" data-vis="${vi}" aria-pressed="${sel}" role="checkbox" aria-checked="${sel}" title="${i.id}${i.version?' @'+i.version:''}">
+      html+=`<button type="button" class="soft-card ${sel?'selected':''}" data-id="${escapeAttr(i.id)}" data-vis="${vi}" aria-pressed="${sel}" role="checkbox" aria-checked="${sel}" title="${escapeAttr(i.id)}${i.version?' @'+escapeAttr(i.version):''}">
         <span class="check-dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
         <span class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</span>
         <span><span class="sname" style="display:block">${escapeHtml(i.name)}</span><span class="sid" style="display:block">${escapeHtml(i.id)}</span></span>
-        ${i.version?`<span class="sver">v${i.version}</span>`:''}
+        ${i.version?`<span class="sver">v${escapeHtml(i.version)}</span>`:''}
       </button>`;
     });
     html+='</div></div>';
@@ -851,7 +851,7 @@ function renderListGrid(){
       const [fg,bg]=TILE[i.cat]||TILE.tool;
       html+=`<div class="soft-card"><div class="icon-tile" style="--tile-fg:${fg};--tile-bg:${bg}">${initials(i.name)}</div>
         <div><div class="sname">${escapeHtml(i.name)}</div><div class="sid">${escapeHtml(i.id)}</div></div>
-        ${i.version?`<div class="sver">v${i.version}</div>`:''}</div>`;
+        ${i.version?`<div class="sver">v${escapeHtml(i.version)}</div>`:''}</div>`;
     });
     html+='</div></div>';
   });
@@ -960,12 +960,12 @@ function renderQueue(){
     const it=S.items.find(x=>x.id===q.id);
     const name=it?it.name:q.id;
     const statusCN={queued:'等待中',running:'安装中…',ok:'已完成',failed:'失败',canceled:'已取消'}[q.status]||q.status;
-    return `<div class="q-item ${q.status}" data-id="${q.id}">
+    return `<div class="q-item ${q.status}" data-id="${escapeAttr(q.id)}">
       <span class="q-dot"></span>
       <span class="q-name">${escapeHtml(name)}</span>
       <span class="q-id">${escapeHtml(q.id)}</span>
       <span class="q-status">${statusCN}</span>
-      ${q.status==='failed'?`<button class="q-retry" data-retry="${q.id}">重试</button>`:''}
+      ${q.status==='failed'?`<button class="q-retry" data-retry="${escapeAttr(q.id)}">重试</button>`:''}
     </div>`;
   }).join('');
   $$('.q-retry',box).forEach(b=>b.addEventListener('click',()=>retryPkg(b.dataset.retry)));
@@ -1074,6 +1074,7 @@ function appendLog(line){
   b.scrollTop=b.scrollHeight;
 }
 function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function escapeAttr(s){return escapeHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function clearLogPanel(){$('#log-body').innerHTML='<div class="log-empty">已清空。</div>'}
 
 /* ==================== 日志视图 ==================== */
@@ -1151,16 +1152,19 @@ function bindEvents(){
 }
 
 /* ==================== 初始化 ==================== */
-(async function init(){
-  bindEvents();
-  loadEnv();
-  loadVersion();
+async function loadInitData(){
   $('#grid-wrap').innerHTML='<div class="skeleton">'+'<div class="sk"></div>'.repeat(8)+'</div>';
   try{
     await loadPackages();
   }catch(e){
-    $('#grid-wrap').innerHTML=`<div class="empty"><div class="big">⚠️</div><h3>读取迁移清单失败</h3><p>${escapeHtml(e.message)}</p><button class="btn btn-ghost" onclick="init();">重试</button></div>`;
+    $('#grid-wrap').innerHTML=`<div class="empty"><div class="big">⚠️</div><h3>读取迁移清单失败</h3><p>${escapeHtml(e.message)}</p><button class="btn btn-ghost" onclick="loadInitData();">重试</button></div>`;
   }
+}
+(async function init(){
+  bindEvents();
+  loadEnv();
+  loadVersion();
+  loadInitData();
 })();
 </script>
 </body>

@@ -107,7 +107,7 @@ docker compose -f compose\docker-compose.yml up -d
 
 ### 方式一：双击 exe（零依赖，推荐）
 
-项目根目录的 **`一键迁移工具.exe`** 已打包好（PyInstaller 单文件，约 11 MB，
+项目根目录的 **`一键迁移工具.exe`** 已打包好（PyInstaller 单文件，约 17 MB，
 `--noconsole` 打包，双击不弹命令行黑窗口）。
 
 **双击运行**即弹出桌面窗口（macOS 极简风格，侧边导航 + 三步向导），整个界面只有**迁移主流程**：
@@ -226,7 +226,7 @@ Git.Git            # 不写版本，默认安装最新
 
 - **版本唯一源**：`version.json`；GUI 窗口标题 / 状态栏 / 「关于」对话框均显示当前版本。
 - **变更日志**：`CHANGELOG.md`（Keep a Changelog 风格），`[Unreleased]` 记录进行中变更。
-- **升级路线图**：`docs/ROADMAP.md` 规划各版本功能（v1.1.0 已发布、v1.2.0 已完成待发版、v1.3.0 规划中）。
+- **升级路线图**：`docs/ROADMAP.md` 规划各版本功能（v1.3.0 已发布，后续规划见 ROADMAP）。
 
 ### 发版（自动执行完整流程）
 
